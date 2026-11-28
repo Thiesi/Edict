@@ -219,13 +219,13 @@ final class Settings
                     $errors[$name] = 'An address elsewhere starts with https://.';
                 }
                 $values[$name] = $address;
-                continue;
+            } else {
+                $slug = self::field($form, $name);
+                if ($slug !== '' && preg_match('~^[a-z0-9]+(?:-[a-z0-9]+)*$~D', $slug) !== 1) {
+                    $errors[$name] = 'Please choose one of the pages.';
+                }
+                $values[$name] = $slug;
             }
-            $slug = self::field($form, $name);
-            if ($slug !== '' && preg_match('~^[a-z0-9]+(?:-[a-z0-9]+)*$~D', $slug) !== 1) {
-                $errors[$name] = 'Please choose one of the pages.';
-            }
-            $values[$name] = $slug;
 
             // The English version: an address elsewhere, or the path of a page here.
             $english = trim(self::field($form, $name . '_en'));
