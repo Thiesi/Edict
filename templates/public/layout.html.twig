@@ -99,8 +99,8 @@
         <nav aria-label="Footer">
             <ul>
                 {% for link in site.footer %}<li><a href="{{ link.url }}">{{ link.label }}</a></li>{% endfor %}
-                {% if site.imprint %}<li><a href="/{{ site.imprint }}">Impressum</a></li>{% endif %}
-                {% if site.privacy %}<li><a href="/{{ site.privacy }}">Datenschutz</a></li>{% endif %}
+                {% if site.imprintUrl() %}<li><a href="{{ site.imprintUrl() }}">Impressum</a></li>{% endif %}
+                {% if site.privacyUrl() %}<li><a href="{{ site.privacyUrl() }}">Datenschutz</a></li>{% endif %}
             </ul>
         </nav>
         <p class="site-colophon"><a href="/feed.atom">Feed</a> · {{ site.title }} · published with <a href="https://github.com/Thiesi/Edict" rel="noopener">Edict</a></p>

@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Edict\Tests\Site;
+
+use Edict\Site\SiteSettings;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class LegalUrlTest extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function values(): iterable
+    {
+        yield 'nothing' => ['', ''];
+        yield 'a page here' => ['impressum', '/impressum'];
+        yield 'an address elsewhere' => ['https://network.example/datenschutz/#dienst-edict', 'https://network.example/datenschutz/#dienst-edict'];
+        yield 'plain http' => ['http://network.example/impressum/', ''];
+        yield 'script' => ['javascript:alert(1)', ''];
+        yield 'protocol-relative' => ['//network.example/impressum/', ''];
+        yield 'a path' => ['../etc/passwd', ''];
+    }
+
+    #[DataProvider('values')]
+    public function testOnlyAPageOrAnHttpsAddressBecomesALink(string $stored, string $link): void
+    {
+        self::assertSame($link, SiteSettings::legalUrl($stored));
+    }
+}

@@ -47,15 +47,20 @@
                 <p class="field">
                     <label for="{{ name }}">{{ label }}</label>
                     <select id="{{ name }}" name="{{ name }}"{% if errors[name] is defined %} aria-invalid="true"{% endif %}>
-                        <option value="">None yet</option>
+                        <option value="">None here</option>
                         {% for page in pages %}
                             <option value="{{ page.slug }}"{% if values[name]|default('') == page.slug %} selected{% endif %}>{{ page.title }} (/{{ page.slug }})</option>
                         {% endfor %}
                     </select>
-                    {% if errors[name] is defined %}<small class="field-error">{{ errors[name] }}</small>{% endif %}
+                </p>
+                <p class="field">
+                    <label for="{{ name }}_url">…or an address elsewhere</label>
+                    <input id="{{ name }}_url" name="{{ name }}_url" type="url" value="{{ values[name ~ '_url']|default('') }}" maxlength="500" size="60" placeholder="https://" aria-describedby="{{ name }}_url-help{% if errors[name] is defined %} {{ name }}-error{% endif %}"{% if errors[name] is defined %} aria-invalid="true"{% endif %}>
+                    <small id="{{ name }}_url-help">For a network whose {{ label|replace({' page': ''}) }} lives on its main site. It wins over the page above.</small>
+                    {% if errors[name] is defined %}<small class="field-error" id="{{ name }}-error">{{ errors[name] }}</small>{% endif %}
                 </p>
             {% endfor %}
-            {% if not pages %}<p><small>Write and publish the Impressum and Datenschutz as <a href="/admin/articles?kind=page">pages</a>, then choose them here. A German site can't go live without them.</small></p>{% endif %}
+            {% if not pages %}<p><small>Write and publish the Impressum and Datenschutz as <a href="/admin/articles?kind=page">pages</a> and choose them here, or link the ones on your main site. A German site can't go live without them.</small></p>{% endif %}
         </section>
         <p class="actions"><button class="button-primary" type="submit">Save</button></p>
     </form>

@@ -208,6 +208,15 @@ final class Settings
             }
         }
         foreach (['imprint', 'privacy'] as $name) {
+            // An address elsewhere wins over a page here: it's typed on purpose.
+            $address = trim(self::field($form, $name . '_url'));
+            if ($address !== '') {
+                if (!SiteSettings::isLegalAddress($address)) {
+                    $errors[$name] = 'An address elsewhere starts with https://.';
+                }
+                $values[$name] = $address;
+                continue;
+            }
             $slug = self::field($form, $name);
             if ($slug !== '' && preg_match('~^[a-z0-9]+(?:-[a-z0-9]+)*$~D', $slug) !== 1) {
                 $errors[$name] = 'Please choose one of the pages.';

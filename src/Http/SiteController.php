@@ -15,6 +15,7 @@ use Edict\Media\MediaError;
 use Edict\Media\MediaLibrary;
 use Edict\Site\Look;
 use Edict\Site\Settings;
+use Edict\Site\SiteSettings;
 use Edict\Site\Themes;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -161,9 +162,19 @@ final readonly class SiteController
             'description' => $site->description,
             'menu' => Settings::linesOf($site->menu),
             'footer' => Settings::linesOf($site->footer),
-            'imprint' => $site->imprint,
-            'privacy' => $site->privacy,
-        ], [], ($request->getQueryParams()['saved'] ?? null) === '1');
+        ] + self::legalValues('imprint', $site->imprint) + self::legalValues('privacy', $site->privacy), [], ($request->getQueryParams()['saved'] ?? null) === '1');
+    }
+
+    /**
+     * A legal page as the form shows it: the page in the list, or the address elsewhere.
+     *
+     * @return array<string, string>
+     */
+    private static function legalValues(string $name, string $value): array
+    {
+        return SiteSettings::isLegalAddress($value)
+            ? [$name => '', $name . '_url' => $value]
+            : [$name => $value, $name . '_url' => ''];
     }
 
     public function save(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface

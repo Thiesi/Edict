@@ -89,6 +89,40 @@ final class SiteFlowTest extends DbTestCase
         self::assertStringContainsString('<option value="impressum" selected>', $form);
     }
 
+    public function testTheLegalPagesMayLiveOnTheMainSite(): void
+    {
+        $this->page('impressum', 'Impressum');
+
+        $response = $this->saveSite([
+            'imprint' => 'impressum',
+            'imprint_url' => ' https://network.example/impressum/ ',
+            'privacy_url' => 'https://network.example/datenschutz/#dienst-edict',
+        ]);
+        self::assertSame(303, $response->getStatusCode(), (string) $response->getBody());
+
+        $html = self::tight((string) $this->get('/')->getBody());
+        self::assertStringContainsString('<li><a href="https://network.example/impressum/">Impressum</a></li><li><a href="https://network.example/datenschutz/#dienst-edict">Datenschutz</a></li>', $html, 'the address wins over the page');
+        self::assertStringContainsString('More in the <a href="https://network.example/datenschutz/#dienst-edict">Datenschutz</a>.', (string) $this->get('/login')->getBody());
+
+        $form = (string) $this->get('/admin/site', $this->admin)->getBody();
+        self::assertStringContainsString('value="https://network.example/impressum/"', $form);
+        self::assertStringNotContainsString('<option value="impressum" selected>', $form);
+
+        foreach (['http://network.example/impressum/', 'javascript:alert(1)', '//network.example/x', 'https://', 'https://a b'] as $address) {
+            self::assertSame(422, $this->saveSite(['imprint_url' => $address])->getStatusCode(), $address);
+        }
+        self::assertStringContainsString('href="https://network.example/impressum/"', (string) $this->get('/')->getBody(), 'nothing was saved');
+    }
+
+    public function testAPageHereNeedsNoAddress(): void
+    {
+        self::assertStringNotContainsString('More in the', (string) $this->get('/login')->getBody());
+
+        $this->page('datenschutz', 'Datenschutz');
+        self::assertSame(303, $this->saveSite(['privacy' => 'datenschutz', 'privacy_url' => ''])->getStatusCode());
+        self::assertStringContainsString('More in the <a href="/datenschutz">Datenschutz</a>.', (string) $this->get('/login')->getBody());
+    }
+
     /**
      * The markup without the whitespace between tags, which templates are free to change.
      */
