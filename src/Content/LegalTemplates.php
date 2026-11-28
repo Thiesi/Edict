@@ -60,7 +60,7 @@ final class LegalTemplates
         ['h2', 'Kommentare und Likes'],
         ['p', 'Kommentare werden mit dem Anzeigenamen, dem Zeitpunkt und dem Text gespeichert und öffentlich angezeigt. Likes werden dem Konto zugeordnet gespeichert, damit jedes Konto nur einmal liken kann; öffentlich ist nur die Zahl. Eigene Kommentare lassen sich jederzeit löschen; der Text wird dabei entfernt. Hat ein Kommentar Antworten, steht an seiner Stelle „[removed]“. Neue Kommentare melden wir uns selbst per E-Mail; dabei werden keine Adressen von Lesenden verwendet oder gespeichert.'],
         ['h2', 'Konto löschen'],
-        ['p', 'Unter „Dein Konto“ lässt sich das Konto jederzeit löschen. Dabei werden die Verknüpfung mit Google oder Twitch, alle Sitzungen und alle Likes gelöscht; Kommentare bleiben als „[deleted user]“ stehen. Auch der Betreiber kann ein Konto löschen, etwa bei Missbrauch; die Folgen sind dieselben. [Prüfen, ob Kommentare stattdessen gelöscht werden sollen.]'],
+        ['p', 'Unter „Your account“ lässt sich das Konto jederzeit löschen. Dabei werden die Verknüpfung mit Google oder Twitch, alle Sitzungen und alle Likes gelöscht; Kommentare bleiben als „[deleted user]“ stehen. Auch der Betreiber kann ein Konto löschen, etwa bei Missbrauch; die Folgen sind dieselben. [Prüfen, ob Kommentare stattdessen gelöscht werden sollen.]'],
         ['h2', 'Speicherdauer'],
         ['p', 'Kontodaten bleiben gespeichert, bis das Konto gelöscht wird. Sitzungen enden spätestens nach [Dauer]. Datensicherungen des Servers werden nach [Dauer] überschrieben.'],
         ['h2', 'Ihre Rechte'],

@@ -162,6 +162,8 @@ final readonly class SiteController
             'description' => $site->description,
             'menu' => Settings::linesOf($site->menu),
             'footer' => Settings::linesOf($site->footer),
+            'imprint_en' => self::englishValue($site->imprintEn),
+            'privacy_en' => self::englishValue($site->privacyEn),
         ] + self::legalValues('imprint', $site->imprint) + self::legalValues('privacy', $site->privacy), [], ($request->getQueryParams()['saved'] ?? null) === '1');
     }
 
@@ -175,6 +177,14 @@ final readonly class SiteController
         return SiteSettings::isLegalAddress($value)
             ? [$name => '', $name . '_url' => $value]
             : [$name => $value, $name . '_url' => ''];
+    }
+
+    /**
+     * An English version as the form shows it: the address, or the path of the page.
+     */
+    private static function englishValue(string $value): string
+    {
+        return $value === '' || SiteSettings::isLegalAddress($value) ? $value : '/' . $value;
     }
 
     public function save(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
