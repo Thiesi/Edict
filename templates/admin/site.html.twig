@@ -59,6 +59,12 @@
                     <small id="{{ name }}_url-help">For a network whose {{ label|replace({' page': ''}) }} lives on its main site. It wins over the page above.</small>
                     {% if errors[name] is defined %}<small class="field-error" id="{{ name }}-error">{{ errors[name] }}</small>{% endif %}
                 </p>
+                <p class="field">
+                    <label for="{{ name }}_en">English version (optional)</label>
+                    <input id="{{ name }}_en" name="{{ name }}_en" value="{{ values[name ~ '_en']|default('') }}" maxlength="500" size="60" aria-describedby="{{ name }}_en-help{% if errors[name ~ '_en'] is defined %} {{ name }}_en-error{% endif %}"{% if errors[name ~ '_en'] is defined %} aria-invalid="true"{% endif %}>
+                    <small id="{{ name }}_en-help">An https:// address or the path of a page here. English articles link it as “{{ name == 'imprint' ? 'Legal notice' : 'Privacy' }}”; everything else links the German version.</small>
+                    {% if errors[name ~ '_en'] is defined %}<small class="field-error" id="{{ name }}_en-error">{{ errors[name ~ '_en'] }}</small>{% endif %}
+                </p>
             {% endfor %}
             {% if not pages %}<p><small>Write and publish the Impressum and Datenschutz as <a href="/admin/articles?kind=page">pages</a> and choose them here, or link the ones on your main site. A German site can't go live without them.</small></p>{% endif %}
         </section>

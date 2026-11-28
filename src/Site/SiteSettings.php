@@ -25,22 +25,57 @@ final readonly class SiteSettings
         public int $logo = 0,
         public bool $logoOnly = false,
         public int $favicon = 0,
+        public string $imprintEn = '',
+        public string $privacyEn = '',
     ) {}
 
     /**
-     * Where the Impressum link goes: a page here, an address elsewhere, or nowhere ('').
+     * The footer's legal links for a page in $lang. An English page links the English
+     * versions where there are any; everything else links the German ones, which are
+     * the binding versions.
+     *
+     * @return list<array{label: string, url: string}>
      */
-    public function imprintUrl(): string
+    public function legalLinks(?string $lang): array
     {
-        return self::legalUrl($this->imprint);
+        $links = [];
+        foreach ([[$this->imprintLink($lang), 'Impressum', 'Legal notice'], [$this->privacyLink($lang), 'Datenschutz', 'Privacy']] as [$link, $german, $english]) {
+            if ($link !== null) {
+                $links[] = ['label' => $link['lang'] === 'en' ? $english : $german, 'url' => $link['url']];
+            }
+        }
+
+        return $links;
     }
 
     /**
-     * Where the Datenschutz link goes: a page here, an address elsewhere, or nowhere ('').
+     * @return array{url: string, lang: string}|null
      */
-    public function privacyUrl(): string
+    public function imprintLink(?string $lang): ?array
     {
-        return self::legalUrl($this->privacy);
+        return self::pick($this->imprint, $this->imprintEn, $lang);
+    }
+
+    /**
+     * @return array{url: string, lang: string}|null
+     */
+    public function privacyLink(?string $lang): ?array
+    {
+        return self::pick($this->privacy, $this->privacyEn, $lang);
+    }
+
+    /**
+     * @return array{url: string, lang: string}|null
+     */
+    private static function pick(string $german, string $english, ?string $lang): ?array
+    {
+        $url = self::legalUrl($english);
+        if ($lang === 'en' && $url !== '') {
+            return ['url' => $url, 'lang' => 'en'];
+        }
+        $url = self::legalUrl($german);
+
+        return $url === '' ? null : ['url' => $url, 'lang' => 'de'];
     }
 
     /**
@@ -64,6 +99,6 @@ final readonly class SiteSettings
 
     public function withTheme(string $theme): self
     {
-        return new self($theme, $this->title, $this->description, $this->menu, $this->footer, $this->imprint, $this->privacy, $this->accent, $this->logo, $this->logoOnly, $this->favicon);
+        return new self($theme, $this->title, $this->description, $this->menu, $this->footer, $this->imprint, $this->privacy, $this->accent, $this->logo, $this->logoOnly, $this->favicon, $this->imprintEn, $this->privacyEn);
     }
 }

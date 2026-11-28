@@ -35,6 +35,8 @@ final class Settings
         'favicon' => 'int',
         'imprint' => 'string',
         'privacy' => 'string',
+        'imprint_en' => 'string',
+        'privacy_en' => 'string',
         'comment_default' => 'string',
         'comment_auto_close_days' => 'int',
         'comment_words' => 'strings',
@@ -66,6 +68,8 @@ final class Settings
                 is_int($values['logo'] ?? null) ? $values['logo'] : 0,
                 ($values['logo_only'] ?? false) === true,
                 is_int($values['favicon'] ?? null) ? $values['favicon'] : 0,
+                self::text($values['imprint_en'] ?? null, ''),
+                self::text($values['privacy_en'] ?? null, ''),
             );
         }
 
@@ -222,6 +226,19 @@ final class Settings
                 $errors[$name] = 'Please choose one of the pages.';
             }
             $values[$name] = $slug;
+
+            // The English version: an address elsewhere, or the path of a page here.
+            $english = trim(self::field($form, $name . '_en'));
+            $problem = 'The English version is an https:// address or the path of a page here, such as /imprint.';
+            if (str_starts_with($english, '/')) {
+                $english = substr($english, 1);
+                if (preg_match('~^[a-z0-9]+(?:-[a-z0-9]+)*$~D', $english) !== 1) {
+                    $errors[$name . '_en'] = $problem;
+                }
+            } elseif ($english !== '' && !SiteSettings::isLegalAddress($english)) {
+                $errors[$name . '_en'] = $problem;
+            }
+            $values[$name . '_en'] = $english;
         }
 
         if ($errors === []) {

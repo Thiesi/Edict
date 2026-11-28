@@ -41,12 +41,12 @@ final class SiteFlowTest extends DbTestCase
         return $this->post('/admin/site', $fields + ['title' => 'My Realm', '_csrf' => $this->csrf], $this->admin);
     }
 
-    private function page(string $slug, string $title): void
+    private function page(string $slug, string $title, string $lang = 'de', string $kind = 'page'): void
     {
         $this->pdo->prepare(
             "INSERT INTO article (kind, slug, lang, title, body_json, status, published_at, created_at, updated_at)
-             VALUES ('page', ?, 'de', ?, ?, 'published', to_timestamp(1), now(), now())",
-        )->execute([$slug, $title, Body::EMPTY]);
+             VALUES (?, ?, ?, ?, ?, 'published', to_timestamp(1), now(), now())",
+        )->execute([$kind, $slug, $lang, $title, Body::EMPTY]);
     }
 
     public function testEveryPublicPageHasTheFrameWithTheDefaultTheme(): void
@@ -121,6 +121,45 @@ final class SiteFlowTest extends DbTestCase
         $this->page('datenschutz', 'Datenschutz');
         self::assertSame(303, $this->saveSite(['privacy' => 'datenschutz', 'privacy_url' => ''])->getStatusCode());
         self::assertStringContainsString('More in the <a href="/datenschutz">Datenschutz</a>.', (string) $this->get('/login')->getBody());
+    }
+
+    public function testEnglishArticlesLinkTheEnglishVersions(): void
+    {
+        $this->page('imprint', 'Legal notice', 'en');
+        $this->page('ein-beitrag', 'Ein Beitrag', 'de', 'article');
+        $this->page('a-post', 'A post', 'en', 'article');
+
+        $response = $this->saveSite([
+            'imprint_url' => 'https://network.example/impressum/',
+            'imprint_en' => '/imprint',
+            'privacy_url' => 'https://network.example/datenschutz/#dienst-edict',
+            'privacy_en' => 'https://network.example/privacy/#dienst-edict',
+        ]);
+        self::assertSame(303, $response->getStatusCode(), (string) $response->getBody());
+
+        $german = '<li><a href="https://network.example/impressum/">Impressum</a></li><li><a href="https://network.example/datenschutz/#dienst-edict">Datenschutz</a></li>';
+        $english = '<li><a href="/imprint">Legal notice</a></li><li><a href="https://network.example/privacy/#dienst-edict">Privacy</a></li>';
+        foreach (['/a-post' => $english, '/?lang=en' => $english, '/ein-beitrag' => $german, '/' => $german, '/?lang=de' => $german, '/archive' => $german] as $path => $links) {
+            self::assertStringContainsString($links, self::tight((string) $this->get($path)->getBody()), $path);
+        }
+        self::assertStringContainsString('More in the <a href="https://network.example/privacy/#dienst-edict">privacy notice</a>.', (string) $this->get('/login')->getBody());
+
+        $form = (string) $this->get('/admin/site', $this->admin)->getBody();
+        self::assertStringContainsString('name="imprint_en" value="/imprint"', $form);
+        self::assertStringContainsString('name="privacy_en" value="https://network.example/privacy/#dienst-edict"', $form);
+
+        foreach (['http://network.example/privacy/', '/../etc', 'imprint', 'javascript:alert(1)'] as $value) {
+            self::assertSame(422, $this->saveSite(['privacy_en' => $value])->getStatusCode(), $value);
+        }
+    }
+
+    public function testWithoutAnEnglishVersionEnglishArticlesLinkTheGermanOne(): void
+    {
+        $this->page('a-post', 'A post', 'en', 'article');
+        self::assertSame(303, $this->saveSite(['privacy_url' => 'https://network.example/datenschutz/'])->getStatusCode());
+
+        self::assertStringContainsString('<a href="https://network.example/datenschutz/">Datenschutz</a>', (string) $this->get('/a-post')->getBody());
+        self::assertStringContainsString('More in the <a href="https://network.example/datenschutz/">Datenschutz</a>.', (string) $this->get('/login')->getBody());
     }
 
     /**
