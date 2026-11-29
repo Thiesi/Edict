@@ -93,6 +93,16 @@ final class NetworkLoginTest extends DbTestCase
         self::assertSame([['subject' => '6f1c0d52-0b7e-4a39-9d1e-3a2f5c1b7e44', 'display_name' => 'Ada', 'is_admin' => false]], $row->fetchAll());
     }
 
+    public function testYourAccountNamesTheLoginByItsLabel(): void
+    {
+        $response = $this->finish($this->start());
+        preg_match('/' . self::SESSION . '=([^;]+)/', $response->getHeaderLine('Set-Cookie'), $cookie);
+
+        $page = (string) $this->get('/account', [self::SESSION => $cookie[1] ?? ''])->getBody();
+        self::assertStringContainsString('NetWork XXIII <span class="login-id">', $page);
+        self::assertStringNotContainsString('Networkxxiii', $page);
+    }
+
     public function testTheIssuerMustMatchExactly(): void
     {
         foreach (['https://login.networkxxiii.de', 'https://evil.example/'] as $issuer) {
