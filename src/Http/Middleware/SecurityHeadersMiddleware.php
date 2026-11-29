@@ -20,7 +20,7 @@ final readonly class SecurityHeadersMiddleware implements MiddlewareInterface
     public const POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; "
         . "connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; "
         // Linking another login posts a form that the sign-in providers' pages answer.
-        . "form-action 'self' https://accounts.google.com https://id.twitch.tv";
+        . "form-action 'self' https://accounts.google.com https://id.twitch.tv https://login.networkxxiii.de";
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {

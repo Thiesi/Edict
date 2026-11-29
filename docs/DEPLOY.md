@@ -116,6 +116,8 @@ GOOGLE_OIDC_CLIENT_ID=
 GOOGLE_OIDC_CLIENT_SECRET=
 TWITCH_OIDC_CLIENT_ID=
 TWITCH_OIDC_CLIENT_SECRET=
+NETWORKXXIII_OIDC_CLIENT_ID=
+NETWORKXXIII_OIDC_CLIENT_SECRET=
 DATA_DIR=/home/edictstg/data
 FFMPEG_BIN=/usr/pkg/bin/ffmpeg8   # pkgsrc installs them under versioned names
 FFPROBE_BIN=/usr/pkg/bin/ffprobe8
@@ -126,7 +128,7 @@ MAIL_FROM=           # a real mailbox @NetWorkXXIII.de: DMARC is p=reject, bounc
 
 Secrets are put in place directly on the host, never through chats or commits. A provider with empty values just isn't offered, so the provider values can follow later. Changing `APP_SECRET` makes stored authenticator secrets unreadable, so run `admin:reset` afterwards.
 
-The OAuth redirect URLs to register are `https://staging.edict.networkxxiii.de/auth/{google,twitch}/callback`.
+The OAuth redirect URLs to register are `https://staging.edict.networkxxiii.de/auth/{google,twitch,networkxxiii}/callback`. Ops creates the NetWork XXIII client in Hydra with `token_endpoint_auth_method: client_secret_post`, grant type `authorization_code`, response type `code` and scopes `openid profile`; the owner copies its ID and secret into `.env`.
 
 **The deploy key is a code-execution credential.** Each tarball's PHP runs as the deploy user, who can read `.env`, so holding the key means access to the staging secrets. Keep one key per instance, held only by that instance's GitHub environment.
 
@@ -151,7 +153,7 @@ The same as staging, with these differences:
 | Logs | two vhost logs | two more, with newsyslog entries |
 | Backups | covered | covered: `/usr/local/share` (`.env`), `/home` (data) and `/var/db` (PostgreSQL) |
 
-The OAuth redirect URLs to register are `https://edict.networkxxiii.de/auth/{google,twitch}/callback`. The owner adds them to the existing Google and Twitch apps, or creates separate apps for production.
+The OAuth redirect URLs to register are `https://edict.networkxxiii.de/auth/{google,twitch,networkxxiii}/callback`. The owner adds them to the existing Google and Twitch apps, or creates separate apps for production. The NetWork XXIII login gets its own production client from Ops.
 
 Production never shows the commit link under pages, and `/healthz` names the release.
 

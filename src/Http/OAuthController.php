@@ -24,7 +24,8 @@ use Slim\Exception\HttpNotFoundException;
 use Twig\Environment;
 
 /**
- * Sign-in with Twitch and Google, for readers and the allow-listed admin alike.
+ * Sign-in with Twitch, Google and the NetWork XXIII central login, for readers and the
+ * allow-listed admin alike.
  */
 final readonly class OAuthController
 {

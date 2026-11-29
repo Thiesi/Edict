@@ -12,7 +12,7 @@ use Edict\Config;
  */
 final readonly class ProviderRegistry
 {
-    public const NAMES = ['google', 'twitch'];
+    public const NAMES = ['google', 'twitch', 'networkxxiii'];
 
     public function __construct(private Config $config) {}
 
@@ -63,6 +63,20 @@ final readonly class ProviderRegistry
                 nameClaim: 'preferred_username',
                 // Twitch only includes the name when it is asked for explicitly.
                 authorizeParams: ['scope' => 'openid', 'claims' => '{"id_token":{"preferred_username":null}}'],
+            ),
+            // The network's own accounts, through its central login (Ory Hydra). Hydra
+            // refuses accounts without the "edict" service itself, before Edict hears of them.
+            'networkxxiii' => new Provider(
+                name: 'networkxxiii',
+                label: 'NetWork XXIII',
+                clientId: $credentials['id'],
+                clientSecret: $credentials['secret'],
+                authorizeUrl: 'https://login.networkxxiii.de/oauth2/auth',
+                tokenUrl: 'https://login.networkxxiii.de/oauth2/token',
+                // With the trailing slash, exactly as Hydra reports its issuer.
+                issuers: ['https://login.networkxxiii.de/'],
+                nameClaim: 'name',
+                authorizeParams: ['scope' => 'openid profile'],
             ),
             default => null,
         };
