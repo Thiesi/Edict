@@ -71,10 +71,11 @@ Set `DATA_DIR` in `.env` to a folder outside the repo, and install libvips (`vip
 | `php bin/edict admin:create <username>` | Create the single admin account |
 | `php bin/edict admin:reset` | New password and authenticator secret; removes all passkeys, ends all admin sessions and lifts the username throttle. The recovery path if you are locked out |
 | `php bin/edict admin:revoke-sessions` | End all admin sessions, e.g. after losing a device |
-| `php bin/edict admin:allow <google\|twitch> <id>` | Let that account sign in as admin |
+| `php bin/edict admin:allow <google\|twitch\|networkxxiii> <id>` | Let that account sign in as admin |
 | `php bin/edict admin:email <address>` | Set the admin's notification address (`""` removes it; also on `/account`) |
-| `php bin/edict admin:disallow <google\|twitch> <id>` | Remove it again; ends all admin sessions |
+| `php bin/edict admin:disallow <google\|twitch\|networkxxiii> <id>` | Remove it again; ends all admin sessions |
 | `php bin/edict admin:identities` | List the allow-listed accounts |
+| `php bin/edict login:forget <provider> <id>` | The provider account was deleted there: remove its login, and delete the Edict account if it had no other (the admin account only loses the login). Safe to repeat. Roanoke calls it when a station account is deleted |
 | `php bin/edict content:restore <file>` | Restore a JSON export into an install without articles, pages or media. See `docs/BACKUP.md` |
 
 Easier: sign in as admin and use the logins form on `/account` (password and authenticator code required). On the command line instead: sign in with the account on the site, copy its ID from `/account`, then run `admin:allow`. The ID moves from that new reader account to the admin account, and the reader account is deleted if it has no other login. Sign in again afterwards to get an admin session.

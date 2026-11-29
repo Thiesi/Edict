@@ -258,6 +258,42 @@ final readonly class Accounts
     }
 
     /**
+     * Forgets a provider account that no longer exists at the provider, such as a
+     * deleted station account. A reader whose only login it was is deleted, as if
+     * they had deleted the account themselves. Otherwise only this login goes, with
+     * the account's sessions, since any of them may have been opened with it. The
+     * admin account itself is never deleted, only this login removed from it.
+     *
+     * @return 'unknown'|'deleted'|'unlinked'|'admin'
+     */
+    public function forget(string $provider, string $subject): string
+    {
+        return $this->transaction(function () use ($provider, $subject): string {
+            $owner = $this->owner($provider, $subject);
+            if ($owner === null) {
+                return 'unknown';
+            }
+            // Locks the account against a concurrent link, unlink or combine.
+            $this->pdo->prepare('SELECT 1 FROM app_user WHERE id = ? FOR UPDATE')->execute([$owner['id']]);
+            $recheck = $this->owner($provider, $subject);
+            if ($recheck === null || $recheck['id'] !== $owner['id']) {
+                return 'unknown';
+            }
+
+            if (!$owner['isAdmin'] && count($this->identities($owner['id'])) === 1) {
+                $this->erase($owner['id']);
+
+                return 'deleted';
+            }
+
+            $this->pdo->prepare('DELETE FROM user_identity WHERE provider = ? AND subject = ?')->execute([$provider, $subject]);
+            $this->pdo->prepare('DELETE FROM session WHERE user_id = ?')->execute([$owner['id']]);
+
+            return $owner['isAdmin'] ? 'admin' : 'unlinked';
+        });
+    }
+
+    /**
      * Allow-lists a provider account for admin login. If a reader account already
      * holds that identity, it moves to the admin. A reader left without any login
      * is deleted, because nobody could reach it any more.
