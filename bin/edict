@@ -12,6 +12,7 @@ use Edict\Cli\AdminResetCommand;
 use Edict\Cli\AdminRevokeSessionsCommand;
 use Edict\Cli\CacheWarmupCommand;
 use Edict\Cli\ContentRestoreCommand;
+use Edict\Cli\LoginForgetCommand;
 use Edict\Cli\MigrateCommand;
 use Edict\Cli\WorkerCommand;
 use Edict\Kernel;
@@ -34,6 +35,7 @@ $console->addCommands([
     $services->get(AdminDisallowCommand::class),
     $services->get(AdminEmailCommand::class),
     $services->get(AdminIdentitiesCommand::class),
+    $services->get(LoginForgetCommand::class),
     $services->get(ContentRestoreCommand::class),
 ]);
 exit($console->run());
