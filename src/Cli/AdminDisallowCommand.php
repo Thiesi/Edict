@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Edict\Cli;
 
 use Edict\Auth\Accounts;
+use Edict\Auth\OAuth\ProviderRegistry;
 use Edict\Services;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -12,7 +13,7 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
-#[AsCommand(name: 'admin:disallow', description: 'Stop a Google or Twitch account from signing in as admin; ends all admin sessions')]
+#[AsCommand(name: 'admin:disallow', description: 'Stop a Google, Twitch or NetWork XXIII account from signing in as admin; ends all admin sessions')]
 final class AdminDisallowCommand extends Command
 {
     public function __construct(private readonly Services $services)
@@ -23,7 +24,7 @@ final class AdminDisallowCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addArgument('provider', InputArgument::REQUIRED, 'google or twitch')
+            ->addArgument('provider', InputArgument::REQUIRED, implode(' or ', ProviderRegistry::NAMES))
             ->addArgument('id', InputArgument::REQUIRED, 'The account\'s provider ID, as listed by admin:identities');
     }
 

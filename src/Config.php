@@ -145,7 +145,7 @@ final readonly class Config
     private static function oauthCredentials(array $env): array
     {
         $credentials = [];
-        foreach (['google' => 'GOOGLE', 'twitch' => 'TWITCH'] as $name => $prefix) {
+        foreach (['google' => 'GOOGLE', 'twitch' => 'TWITCH', 'networkxxiii' => 'NETWORKXXIII'] as $name => $prefix) {
             $id = self::str($env, $prefix . '_OIDC_CLIENT_ID');
             $secret = self::str($env, $prefix . '_OIDC_CLIENT_SECRET');
             if ($id !== null && $secret !== null) {

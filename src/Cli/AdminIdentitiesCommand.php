@@ -11,7 +11,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
-#[AsCommand(name: 'admin:identities', description: 'List the Google and Twitch accounts allowed to sign in as admin')]
+#[AsCommand(name: 'admin:identities', description: 'List the Google, Twitch and NetWork XXIII accounts allowed to sign in as admin')]
 final class AdminIdentitiesCommand extends Command
 {
     public function __construct(private readonly Services $services)

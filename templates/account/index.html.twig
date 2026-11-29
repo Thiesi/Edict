@@ -46,12 +46,13 @@
             {% if identities %}
                 <ul class="login-list">
                     {% for identity in identities %}
+                        {% set label = providers[identity.provider].label ?? identity.provider|capitalize %}
                         <li>
-                            <span class="login-name">{{ identity.provider|capitalize }} <span class="login-id">(ID <code>{{ identity.subject }}</code>)</span></span>
+                            <span class="login-name">{{ label }} <span class="login-id">(ID <code>{{ identity.subject }}</code>)</span></span>
                             {% if can_remove %}
                                 <form method="post" action="/account/unlink/{{ identity.provider }}">
                                     <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-                                    <button class="button-danger" type="submit">Remove {{ identity.provider|capitalize }} login</button>
+                                    <button class="button-danger" type="submit">Remove {{ label }} login</button>
                                 </form>
                             {% endif %}
                         </li>
