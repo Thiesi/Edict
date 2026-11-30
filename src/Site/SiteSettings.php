@@ -27,6 +27,8 @@ final readonly class SiteSettings
         public int $favicon = 0,
         public string $imprintEn = '',
         public string $privacyEn = '',
+        public string $terms = '',
+        public string $termsEn = '',
     ) {}
 
     /**
@@ -39,7 +41,12 @@ final readonly class SiteSettings
     public function legalLinks(?string $lang): array
     {
         $links = [];
-        foreach ([[$this->imprintLink($lang), 'Impressum', 'Legal notice'], [$this->privacyLink($lang), 'Datenschutz', 'Privacy']] as [$link, $german, $english]) {
+        $all = [
+            [$this->imprintLink($lang), 'Impressum', 'Legal notice'],
+            [$this->privacyLink($lang), 'Datenschutz', 'Privacy'],
+            [$this->termsLink($lang), 'Nutzungsbedingungen', 'Terms'],
+        ];
+        foreach ($all as [$link, $german, $english]) {
             if ($link !== null) {
                 $links[] = ['label' => $link['lang'] === 'en' ? $english : $german, 'url' => $link['url']];
             }
@@ -62,6 +69,14 @@ final readonly class SiteSettings
     public function privacyLink(?string $lang): ?array
     {
         return self::pick($this->privacy, $this->privacyEn, $lang);
+    }
+
+    /**
+     * @return array{url: string, lang: string}|null
+     */
+    public function termsLink(?string $lang): ?array
+    {
+        return self::pick($this->terms, $this->termsEn, $lang);
     }
 
     /**
@@ -99,6 +114,6 @@ final readonly class SiteSettings
 
     public function withTheme(string $theme): self
     {
-        return new self($theme, $this->title, $this->description, $this->menu, $this->footer, $this->imprint, $this->privacy, $this->accent, $this->logo, $this->logoOnly, $this->favicon, $this->imprintEn, $this->privacyEn);
+        return new self($theme, $this->title, $this->description, $this->menu, $this->footer, $this->imprint, $this->privacy, $this->accent, $this->logo, $this->logoOnly, $this->favicon, $this->imprintEn, $this->privacyEn, $this->terms, $this->termsEn);
     }
 }

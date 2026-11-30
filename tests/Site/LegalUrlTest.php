@@ -45,5 +45,9 @@ final class LegalUrlTest extends TestCase
             ], $site->legalLinks($lang));
         }
         self::assertSame([], (new SiteSettings('decree', 'Edict', '', [], [], '', '', imprintEn: 'javascript:alert(1)'))->legalLinks('en'));
+
+        $terms = new SiteSettings('decree', 'Edict', '', [], [], '', '', terms: 'nutzungsbedingungen', termsEn: 'terms');
+        self::assertSame([['label' => 'Nutzungsbedingungen', 'url' => '/nutzungsbedingungen']], $terms->legalLinks('de'));
+        self::assertSame([], (new SiteSettings('decree', 'Edict', '', [], [], '', '', termsEn: 'https://network.example/terms/'))->legalLinks('de'), 'no German version, no link');
     }
 }

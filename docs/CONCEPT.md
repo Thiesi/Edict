@@ -127,7 +127,7 @@ Browser ──HTTPS──▶ Apache (macro vhost, TLS via acme.sh)
 
 **Public site**
 - Home page (latest articles), article page, archive with pagination, tag pages, static pages, and a styled 404/500.
-- **Menu and footer**, edited in the admin area, plus site settings (title, description). Static pages are not listed anywhere else, and Impressum and Datenschutz must be reachable from every page under German law, so the site doesn't launch without this.
+- **Menu and footer**, edited in the admin area, plus site settings (title, description). Static pages are not listed anywhere else, and Impressum and Datenschutz must be reachable from every page under German law, so the site doesn't launch without this. Terms of use may be linked next to them, and the sign-in page then says that signing in accepts them.
 - **Full-text search** with PostgreSQL, stemming each article in its own language (de/en), with no extra service.
 - **Language filter** on the home page and archive, for readers who follow only German or only English.
 - **Reading aids:** under an article, links to the previous and next public article by date (all languages), and up to three related articles by shared tags (none without a shared tag). A reading time ("6 min read", 220 words a minute) in the article's meta line and in listings, stored with the published text.
