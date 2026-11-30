@@ -21,7 +21,10 @@ final class FakeHttpClient implements HttpClient
 
     public bool $unreachable = false;
 
-    /** @var list<array{url: string, fields: array<string, string>}> */
+    /** @var array<string, array{status: int, body: string}> answers to GET requests, by URL */
+    public array $documents = [];
+
+    /** @var list<array{url: string, fields: array<string, string>}> GETs have no fields */
     public array $requests = [];
 
     public function postForm(string $url, array $fields): array
@@ -36,6 +39,17 @@ final class FakeHttpClient implements HttpClient
             'access_token' => 'discarded',
             'id_token' => self::idToken($this->claims),
         ], JSON_THROW_ON_ERROR)];
+    }
+
+    public function get(string $url): array
+    {
+        $this->requests[] = ['url' => $url, 'fields' => []];
+
+        if ($this->unreachable) {
+            throw new OAuthException('Could not reach provider');
+        }
+
+        return $this->documents[$url] ?? ['status' => 404, 'body' => ''];
     }
 
     /**

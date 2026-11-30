@@ -15,11 +15,27 @@ final readonly class StreamHttpClient implements HttpClient
 
     public function postForm(string $url, #[\SensitiveParameter] array $fields): array
     {
+        return $this->request($url, [
+            'method' => 'POST',
+            'header' => "Content-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n",
+            'content' => http_build_query($fields, '', '&', PHP_QUERY_RFC1738),
+        ]);
+    }
+
+    public function get(string $url): array
+    {
+        return $this->request($url, ['method' => 'GET', 'header' => "Accept: application/json\r\n"]);
+    }
+
+    /**
+     * @param array<string, string> $http
+     *
+     * @return array{status: int, body: string}
+     */
+    private function request(string $url, #[\SensitiveParameter] array $http): array
+    {
         $context = stream_context_create([
-            'http' => [
-                'method' => 'POST',
-                'header' => "Content-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n",
-                'content' => http_build_query($fields, '', '&', PHP_QUERY_RFC1738),
+            'http' => $http + [
                 'timeout' => self::TIMEOUT_SECONDS,
                 'ignore_errors' => true,
                 'follow_location' => 0,

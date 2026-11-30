@@ -157,6 +157,27 @@ The OAuth redirect URLs to register are `https://edict.networkxxiii.de/auth/{goo
 
 Production never shows the commit link under pages, and `/healthz` names the release.
 
+### Google security events (Cross-Account Protection)
+
+Google can tell Edict when a Google account that signs in here was hijacked or disabled, or signed out everywhere. Edict then ends that account's sessions. If it's the admin's Google login, Edict also sends a security notice (`src/Auth/SecurityEvents.php`). The receiver is `POST /auth/google/security-events`. It checks Google's signature and answers 404 while no Google client is configured.
+
+Google delivers to **one URL per Cloud project**. If staging and production share the Google project, register production only. Setup is done once, by the owner, in the Cloud project that holds Edict's OAuth client:
+
+1. Enable the **RISC API** (`risc.googleapis.com`) and accept the RISC terms.
+2. Create a service account with the role **RISC Configuration Admin** (`roles/riscconfigs.admin`). Give yourself **Service Account Token Creator** on it. No key file is needed.
+3. Register the receiver:
+
+   ```sh
+   SA=edict-risc@PROJECT.iam.gserviceaccount.com
+   TOKEN=$(gcloud auth print-access-token --impersonate-service-account="$SA"      --scopes=https://www.googleapis.com/auth/risc.configuration.readwrite,https://www.googleapis.com/auth/risc.verify,https://www.googleapis.com/auth/risc.status.readwrite)
+   curl -sS -X POST https://risc.googleapis.com/v1beta/stream:update      -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json'      -d '{"delivery":{"delivery_method":"https://schemas.openid.net/secevent/risc/delivery-method/push","url":"https://edict.networkxxiii.de/auth/google/security-events"},
+          "events_requested":["https://schemas.openid.net/secevent/risc/event-type/sessions-revoked","https://schemas.openid.net/secevent/oauth/event-type/tokens-revoked","https://schemas.openid.net/secevent/risc/event-type/account-disabled","https://schemas.openid.net/secevent/risc/event-type/account-enabled","https://schemas.openid.net/secevent/risc/event-type/account-credential-change-required","https://schemas.openid.net/secevent/risc/event-type/verification"]}'
+   ```
+
+4. Test it with `curl -sS -X POST https://risc.googleapis.com/v1beta/stream:verify -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"state":"edict test"}'`. The PHP error log should then show `Google security event: verification: nothing to do`.
+
+To pause delivery, POST `{"status":"disabled"}` to `https://risc.googleapis.com/v1beta/stream/status:update`, and `{"status":"enabled"}` to resume.
+
 ## Checks only Roanoke can answer
 
 Ops runs these before the first deploy, because CI runs on Linux:

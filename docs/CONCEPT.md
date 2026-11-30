@@ -69,6 +69,7 @@ Browser ──HTTPS──▶ Apache (macro vhost, TLS via acme.sh)
 
 **Authentication & admin**
 - **Readers log in with Twitch or Google** (OAuth 2.0 / OpenID Connect, authorisation-code flow with `state`, `nonce` and PKCE; the attempt's state lives in an encrypted, short-lived cookie, so anonymous requests write nothing to the DB). There are no local reader passwords. The first login creates the account.
+- **Google's security events:** when Google reports a Google login here as hijacked, disabled or signed out everywhere (Cross-Account Protection), that account's sessions end. Only the event's ID is kept, for 30 days, so a repeated delivery is ignored (setup in `docs/DEPLOY.md`).
 - **Minimal data:** provider, the provider's stable user ID, and a display name, with the smallest scopes that provide them. No email, no friend or channel data. No avatars at launch, because hotlinking them would leak readers' IP addresses to Google and Twitch; initials instead.
 - **Accounts are never merged by email or name.** A reader can link a second provider explicitly while signed in. Identities are keyed on the provider's stable ID, never on a changeable name.
 - **Self-service for readers:** edit display name, sign out everywhere, delete account (comments stay as "[deleted user]" or are removed, votes are removed). Required for GDPR.
