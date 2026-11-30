@@ -3,8 +3,8 @@
     python assets/brand/src/render.py
 
 Writes edict-banner.png (1280x640, README + GitHub social preview),
-edict-mark-512.png, apple-touch-icon.png (180), icon-192.png and favicon.ico
-(16/32/48) into assets/brand/. Temp files go to the system temp dir.
+edict-mark-512.png, edict-mark-120.png (OAuth consent screens), apple-touch-icon.png
+(180), icon-192.png and favicon.ico (16/32/48) into assets/brand/. Temp files go to the system temp dir.
 """
 import shutil
 import subprocess
@@ -40,6 +40,12 @@ def main() -> None:
     for size, name in ((180, 'apple-touch-icon.png'), (192, 'icon-192.png')):
         mark.resize((size, size), Image.LANCZOS).save(OUT / name, optimize=True)
         print('wrote', OUT / name)
+    # OAuth consent screens (Google: 120x120, JPG/PNG/BMP, so no transparency). The
+    # 4px margin keeps the wavy edge clear when the corners get rounded.
+    logo = Image.new('RGBA', (120, 120), (255, 255, 255, 255))
+    logo.alpha_composite(mark.resize((112, 112), Image.LANCZOS), (4, 4))
+    logo.convert('RGB').save(OUT / 'edict-mark-120.png', optimize=True)
+    print('wrote', OUT / 'edict-mark-120.png')
     fav = OUT / 'favicon-256.png'
     shot(OUT / 'favicon.svg', 256, 256, fav)
     Image.open(fav).convert('RGBA').save(OUT / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])

@@ -5,6 +5,7 @@
 | `edict-banner.png` | 1280×640 | Top of the repo README; GitHub social preview (Settings → General → Social preview) |
 | `edict-banner.svg` | vector | Banner source. Its text uses Palatino Linotype, so treat the PNG as the canonical banner |
 | `edict-mark.svg` / `edict-mark-512.png` | vector / 512² | The seal: crown over a serif E. For large icons and the admin header |
+| `edict-mark-120.png` | 120² | The seal on white, for OAuth consent screens (Google Cloud Console → Branding → App logo) |
 | `favicon.svg` | vector | Favicon for modern browsers (`<link rel="icon" type="image/svg+xml">`); simplified seal, no crown |
 | `favicon.ico` | 16/32/48 | Legacy favicon (`/favicon.ico`) |
 | `apple-touch-icon.png` | 180² | iOS home screen |
