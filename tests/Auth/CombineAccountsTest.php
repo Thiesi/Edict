@@ -154,7 +154,7 @@ final class CombineAccountsTest extends DbTestCase
 
         // Signed out, back later, and the other button pressed by mistake.
         $login = (string) $this->get('/login', [self::LAST => $last])->getBody();
-        self::assertMatchesRegularExpression('~Continue with Google</a> <small>\(you used this last time~', $login);
+        self::assertMatchesRegularExpression('~Continue with Google</span></a> <small>\(you used this last time~', $login);
         self::assertSame(1, substr_count($login, 'you used this last time'));
 
         $second = $this->signInResponse('twitch', 't-1', [self::LAST => $last]);

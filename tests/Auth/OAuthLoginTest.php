@@ -420,8 +420,8 @@ final class OAuthLoginTest extends DbTestCase
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         $body = (string) $response->getBody();
         self::assertStringContainsString('subject-1', $body);
-        self::assertStringContainsString('Add Twitch login', $body);
-        self::assertStringNotContainsString('Add Google login', $body);
+        self::assertMatchesRegularExpression('~action="/account/link/twitch">\s*<input[^>]+>\s*<button class="provider-button provider-twitch" type="submit">~', $body);
+        self::assertStringNotContainsString('action="/account/link/google"', $body);
     }
 
     public function testReaderIsForbiddenFromAdmin(): void

@@ -120,7 +120,7 @@ final class AdminLoginsWebTest extends DbTestCase
         $page = (string) $this->get('/account', $this->adminSession())->getBody();
 
         self::assertStringContainsString('action="/account/admin-logins"', $page);
-        self::assertStringContainsString('value="add:google">Add Google login', $page);
+        self::assertStringContainsString('class="provider-button provider-google" type="submit" name="action" value="add:google"><img src="/assets/providers/google.svg" alt="" width="20" height="20"><span>Continue with Google</span>', $page);
         self::assertStringContainsString('value="remove:twitch">Remove Twitch login', $page);
         self::assertStringContainsString('autocomplete="one-time-code"', $page);
         self::assertStringNotContainsString('Combine with', $page);
