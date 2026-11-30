@@ -4,6 +4,7 @@
 {% block title %}Your account · {{ site().title }}{% endblock %}
 
 {% block main %}
+    {% import 'auth/_provider.html.twig' as button %}
     <main class="account">
         <h1>Your account</h1>
         {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
@@ -20,7 +21,7 @@
                     {% for provider in last_provider ? [last_provider] : linkable %}
                         <form method="post" action="/account/combine/{{ provider.name }}">
                             <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-                            <button class="button-primary" type="submit">Combine with my {{ provider.label }} account</button>
+                            <button class="{{ button.classes(provider, 'button-primary') }}" type="submit">{{ button.label(provider) }}</button>
                         </form>
                     {% endfor %}
                 </div>
@@ -62,11 +63,12 @@
                 <p>No provider logins yet.</p>
             {% endif %}
             {% if linkable %}
+                <p>Add another login, so you can sign in either way:</p>
                 <div class="actions">
                     {% for provider in linkable %}
                         <form method="post" action="/account/link/{{ provider.name }}">
                             <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-                            <button type="submit">Add {{ provider.label }} login</button>
+                            <button class="{{ button.classes(provider) }}" type="submit">{{ button.label(provider) }}</button>
                         </form>
                     {% endfor %}
                 </div>
@@ -77,15 +79,23 @@
                     <p>Changing how the admin signs in needs your password and authenticator code. Removing a login ends every other admin session.</p>
                     <p class="field"><label>Password <input name="password" type="password" autocomplete="current-password" required></label></p>
                     <p class="field"><label>Authenticator code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label></p>
-                    <p class="actions">
-                        {% for provider in providers %}
-                            {% if provider.name in identities|map(i => i.provider) %}
+                    {% set linked = identities|map(i => i.provider) %}
+                    {% set addable = providers|filter(p => p.name not in linked) %}
+                    {% if addable %}
+                        <p>Add a login:</p>
+                        <p class="actions">
+                            {% for provider in addable %}
+                                <button class="{{ button.classes(provider) }}" type="submit" name="action" value="add:{{ provider.name }}">{{ button.label(provider) }}</button>
+                            {% endfor %}
+                        </p>
+                    {% endif %}
+                    {% if providers|filter(p => p.name in linked) %}
+                        <p class="actions">
+                            {% for provider in providers|filter(p => p.name in linked) %}
                                 <button class="button-danger" type="submit" name="action" value="remove:{{ provider.name }}">Remove {{ provider.label }} login</button>
-                            {% else %}
-                                <button type="submit" name="action" value="add:{{ provider.name }}">Add {{ provider.label }} login</button>
-                            {% endif %}
-                        {% endfor %}
-                    </p>
+                            {% endfor %}
+                        </p>
+                    {% endif %}
                 </form>
             {% endif %}
         </section>
@@ -98,7 +108,7 @@
                     {% for provider in linkable %}
                         <form method="post" action="/account/combine/{{ provider.name }}">
                             <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-                            <button type="submit">Combine with my {{ provider.label }} account</button>
+                            <button class="{{ button.classes(provider) }}" type="submit">{{ button.label(provider) }}</button>
                         </form>
                     {% endfor %}
                 </div>

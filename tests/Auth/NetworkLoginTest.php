@@ -67,6 +67,21 @@ final class NetworkLoginTest extends DbTestCase
         self::assertStringContainsString('Continue with NetWork XXIII', $body);
     }
 
+    public function testGoogleAndTwitchFollowTheirBrandGuidelinesAndTheStationLoginTheTheme(): void
+    {
+        $body = (string) $this->get('/login')->getBody();
+
+        foreach (['google' => 'Google', 'twitch' => 'Twitch'] as $provider => $label) {
+            self::assertStringContainsString(
+                "<a class=\"provider-button provider-$provider\" href=\"/auth/$provider?next=%2F\"><img src=\"/assets/providers/$provider.svg\" alt=\"\" width=\"20\" height=\"20\"><span>Continue with $label</span></a>",
+                $body,
+            );
+            self::assertFileExists(dirname(__DIR__, 2) . "/public/assets/providers/$provider.svg");
+        }
+        self::assertStringContainsString('<a class="button button-primary" href="/auth/networkxxiii?next=%2F"><span>Continue with NetWork XXIII</span></a>', $body);
+        self::assertFileExists(dirname(__DIR__, 2) . '/public/assets/fonts/roboto-500.woff2');
+    }
+
     public function testItAsksForTheIdAndTheNameOnly(): void
     {
         $params = $this->start()['params'];
