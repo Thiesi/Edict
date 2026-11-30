@@ -17,6 +17,7 @@ use Edict\Http\OAuthController;
 use Edict\Http\PasskeyController;
 use Edict\Http\PreviewLinkController;
 use Edict\Http\PublicController;
+use Edict\Http\SecurityEventController;
 use Edict\Http\SiteController;
 use Edict\Http\VoteController;
 use Slim\App;
@@ -41,6 +42,8 @@ return static function (App $app): void {
     $app->get('/accent.css', [SiteController::class, 'accentCss']);
     $app->get('/auth/{provider}', [OAuthController::class, 'start']);
     $app->get('/auth/{provider}/callback', [OAuthController::class, 'callback']);
+    // Google's Cross-Account Protection posts here when a Google account is at risk.
+    $app->post('/auth/google/security-events', [SecurityEventController::class, 'google']);
 
     // Not static: Slim binds group callables to the container.
     $app->group('/account', function (RouteCollectorProxy $group): void {

@@ -294,6 +294,25 @@ final readonly class Accounts
     }
 
     /**
+     * Ends every session of the account that owns this provider login, because the
+     * provider says the login may be in someone else's hands. A session doesn't
+     * record which login opened it, so all of them end. The login itself stays: the
+     * provider refuses it for as long as the account there is disabled.
+     *
+     * @return 'unknown'|'reader'|'admin'
+     */
+    public function endSessions(string $provider, string $subject): string
+    {
+        $owner = $this->owner($provider, $subject);
+        if ($owner === null) {
+            return 'unknown';
+        }
+        $this->pdo->prepare('DELETE FROM session WHERE user_id = ?')->execute([$owner['id']]);
+
+        return $owner['isAdmin'] ? 'admin' : 'reader';
+    }
+
+    /**
      * Allow-lists a provider account for admin login. If a reader account already
      * holds that identity, it moves to the admin. A reader left without any login
      * is deleted, because nobody could reach it any more.
