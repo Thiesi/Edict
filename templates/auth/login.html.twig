@@ -7,6 +7,7 @@
         <h1>Sign in</h1>
         {% if notice %}<p class="notice notice-error" role="alert">{{ notice }}</p>{% endif %}
         <p>Sign in to comment and to like articles. Edict receives only your provider's account ID and display name, never your email address.{% set privacy = site().privacyLink('en') %}{% if privacy %} More in the <a href="{{ privacy.url }}">{{ privacy.lang == 'en' ? 'privacy notice' : 'Datenschutz' }}</a>.{% endif %}</p>
+        {% set terms = site().termsLink('en') %}{% if terms %}<p>By signing in, you accept the <a href="{{ terms.url }}">{{ terms.lang == 'en' ? 'terms of use' : 'Nutzungsbedingungen' }}</a>.</p>{% endif %}
         <ul class="provider-list">
             {% for provider in providers %}
                 <li><a class="button button-primary" href="/auth/{{ provider.name }}?next={{ next|url_encode }}">Continue with {{ provider.label }}</a>{% if provider.name == last_provider %} <small>(you used this last time on this device)</small>{% endif %}</li>

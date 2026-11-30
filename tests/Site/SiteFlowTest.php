@@ -162,6 +162,33 @@ final class SiteFlowTest extends DbTestCase
         self::assertStringContainsString('More in the <a href="https://network.example/datenschutz/">Datenschutz</a>.', (string) $this->get('/login')->getBody());
     }
 
+    public function testTheTermsAreLinkedNextToTheOtherLegalPages(): void
+    {
+        self::assertStringNotContainsString('By signing in, you accept', (string) $this->get('/login')->getBody());
+        $this->page('a-post', 'A post', 'en', 'article');
+
+        $response = $this->saveSite([
+            'privacy_url' => 'https://network.example/datenschutz/',
+            'terms_url' => 'https://network.example/nutzungsbedingungen/#dienst-edict',
+            'terms_en' => 'https://network.example/terms/#dienst-edict',
+        ]);
+        self::assertSame(303, $response->getStatusCode(), (string) $response->getBody());
+
+        self::assertStringContainsString(
+            '<li><a href="https://network.example/datenschutz/">Datenschutz</a></li><li><a href="https://network.example/nutzungsbedingungen/#dienst-edict">Nutzungsbedingungen</a></li>',
+            self::tight((string) $this->get('/')->getBody()),
+        );
+        self::assertStringContainsString('<a href="https://network.example/terms/#dienst-edict">Terms</a>', (string) $this->get('/a-post')->getBody());
+        self::assertStringContainsString('By signing in, you accept the <a href="https://network.example/terms/#dienst-edict">terms of use</a>.', (string) $this->get('/login')->getBody());
+
+        $form = (string) $this->get('/admin/site', $this->admin)->getBody();
+        self::assertStringContainsString('name="terms_url" type="url" value="https://network.example/nutzungsbedingungen/#dienst-edict"', $form);
+        self::assertStringContainsString('name="terms_en" value="https://network.example/terms/#dienst-edict"', $form);
+
+        self::assertSame(422, $this->saveSite(['terms_url' => 'http://network.example/terms/'])->getStatusCode());
+        self::assertSame(422, $this->saveSite(['terms_en' => 'javascript:alert(1)'])->getStatusCode());
+    }
+
     /**
      * The markup without the whitespace between tags, which templates are free to change.
      */

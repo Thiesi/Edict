@@ -164,7 +164,8 @@ final readonly class SiteController
             'footer' => Settings::linesOf($site->footer),
             'imprint_en' => self::englishValue($site->imprintEn),
             'privacy_en' => self::englishValue($site->privacyEn),
-        ] + self::legalValues('imprint', $site->imprint) + self::legalValues('privacy', $site->privacy), [], ($request->getQueryParams()['saved'] ?? null) === '1');
+            'terms_en' => self::englishValue($site->termsEn),
+        ] + self::legalValues('imprint', $site->imprint) + self::legalValues('privacy', $site->privacy) + self::legalValues('terms', $site->terms), [], ($request->getQueryParams()['saved'] ?? null) === '1');
     }
 
     /**

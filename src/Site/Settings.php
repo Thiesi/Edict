@@ -37,6 +37,8 @@ final class Settings
         'privacy' => 'string',
         'imprint_en' => 'string',
         'privacy_en' => 'string',
+        'terms' => 'string',
+        'terms_en' => 'string',
         'comment_default' => 'string',
         'comment_auto_close_days' => 'int',
         'comment_words' => 'strings',
@@ -70,6 +72,8 @@ final class Settings
                 is_int($values['favicon'] ?? null) ? $values['favicon'] : 0,
                 self::text($values['imprint_en'] ?? null, ''),
                 self::text($values['privacy_en'] ?? null, ''),
+                self::text($values['terms'] ?? null, ''),
+                self::text($values['terms_en'] ?? null, ''),
             );
         }
 
@@ -211,7 +215,7 @@ final class Settings
                 $values[$name] = $parsed;
             }
         }
-        foreach (['imprint', 'privacy'] as $name) {
+        foreach (['imprint', 'privacy', 'terms'] as $name) {
             // An address elsewhere wins over a page here: it's typed on purpose.
             $address = trim(self::field($form, $name . '_url'));
             if ($address !== '') {

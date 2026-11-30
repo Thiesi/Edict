@@ -37,13 +37,13 @@
             <p class="field">
                 <label for="footer">Footer links</label>
                 <textarea id="footer" name="footer" rows="4" cols="60" aria-describedby="footer-help{% if errors.footer is defined %} footer-error{% endif %}"{% if errors.footer is defined %} aria-invalid="true"{% endif %}>{{ values.footer|default('') }}</textarea>
-                <small id="footer-help">The same way. Impressum and Datenschutz come after them.</small>
+                <small id="footer-help">The same way. Impressum, Datenschutz and the terms come after them.</small>
                 {% if errors.footer is defined %}<small class="field-error" id="footer-error">{{ errors.footer }}</small>{% endif %}
             </p>
         </section>
         <section class="panel" aria-labelledby="legal-heading">
             <h2 id="legal-heading">Legal pages</h2>
-            {% for name, label in {imprint: 'Impressum page', privacy: 'Datenschutz page'} %}
+            {% for name, label in {imprint: 'Impressum page', privacy: 'Datenschutz page', terms: 'Terms of use page'} %}
                 <p class="field">
                     <label for="{{ name }}">{{ label }}</label>
                     <select id="{{ name }}" name="{{ name }}"{% if errors[name] is defined %} aria-invalid="true"{% endif %}>
@@ -56,13 +56,13 @@
                 <p class="field">
                     <label for="{{ name }}_url">…or an address elsewhere</label>
                     <input id="{{ name }}_url" name="{{ name }}_url" type="url" value="{{ values[name ~ '_url']|default('') }}" maxlength="500" size="60" placeholder="https://" aria-describedby="{{ name }}_url-help{% if errors[name] is defined %} {{ name }}-error{% endif %}"{% if errors[name] is defined %} aria-invalid="true"{% endif %}>
-                    <small id="{{ name }}_url-help">For a network whose {{ label|replace({' page': ''}) }} lives on its main site. It wins over the page above.</small>
+                    <small id="{{ name }}_url-help">For a network that keeps it on its main site. It wins over the page above.</small>
                     {% if errors[name] is defined %}<small class="field-error" id="{{ name }}-error">{{ errors[name] }}</small>{% endif %}
                 </p>
                 <p class="field">
                     <label for="{{ name }}_en">English version (optional)</label>
                     <input id="{{ name }}_en" name="{{ name }}_en" value="{{ values[name ~ '_en']|default('') }}" maxlength="500" size="60" aria-describedby="{{ name }}_en-help{% if errors[name ~ '_en'] is defined %} {{ name }}_en-error{% endif %}"{% if errors[name ~ '_en'] is defined %} aria-invalid="true"{% endif %}>
-                    <small id="{{ name }}_en-help">An https:// address or the path of a page here. English articles link it as “{{ name == 'imprint' ? 'Legal notice' : 'Privacy' }}”; everything else links the German version.</small>
+                    <small id="{{ name }}_en-help">An https:// address or the path of a page here. English articles link it as “{{ {imprint: 'Legal notice', privacy: 'Privacy', terms: 'Terms'}[name] }}”; everything else links the German version.</small>
                     {% if errors[name ~ '_en'] is defined %}<small class="field-error" id="{{ name }}_en-error">{{ errors[name ~ '_en'] }}</small>{% endif %}
                 </p>
             {% endfor %}
