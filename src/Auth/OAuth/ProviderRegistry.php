@@ -12,7 +12,8 @@ use Edict\Config;
  */
 final readonly class ProviderRegistry
 {
-    public const NAMES = ['google', 'twitch', 'networkxxiii'];
+    /** The order in which they're offered: the network's own login first, as on every network service. */
+    public const NAMES = ['networkxxiii', 'google', 'twitch'];
 
     public function __construct(private Config $config) {}
 

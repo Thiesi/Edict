@@ -16,6 +16,7 @@ final class NetworkLoginTest extends DbTestCase
 {
     private const FLOW = 'edict_oauth';
     private const SESSION = 'edict_session';
+    private const MARK = '<img class="provider-mark" src="/assets/providers/networkxxiii.svg" alt="" width="18" height="15">';
 
     protected function extraEnv(): array
     {
@@ -78,8 +79,31 @@ final class NetworkLoginTest extends DbTestCase
             );
             self::assertFileExists(dirname(__DIR__, 2) . "/public/assets/providers/$provider.svg");
         }
-        self::assertStringContainsString('<a class="button button-primary" href="/auth/networkxxiii?next=%2F"><span>Continue with NetWork XXIII</span></a>', $body);
+        self::assertStringContainsString('<a class="button button-primary" href="/auth/networkxxiii?next=%2F">' . self::MARK . '<span>Continue with NetWork XXIII</span></a>', $body);
         self::assertFileExists(dirname(__DIR__, 2) . '/public/assets/fonts/roboto-500.woff2');
+    }
+
+    public function testTheCentralLoginComesFirstWithItsRedMark(): void
+    {
+        $body = (string) $this->get('/login')->getBody();
+
+        preg_match_all('~href="/auth/(\w+)\?~', $body, $order);
+        self::assertSame(['networkxxiii', 'google', 'twitch'], $order[1]);
+
+        $mark = (string) file_get_contents(dirname(__DIR__, 2) . '/public/assets/providers/networkxxiii.svg');
+        self::assertStringContainsString('<path fill="#cd2127" d="M6.05 314.7 ', $mark);
+        self::assertStringNotContainsString('currentColor', $mark);
+    }
+
+    public function testTheAdminSignInUsesTheSameButtonsInTheSameOrder(): void
+    {
+        $body = (string) $this->get('/admin/login')->getBody();
+
+        preg_match_all('~href="/auth/(\w+)\?next=%2Fadmin"~', $body, $order);
+        self::assertSame(['networkxxiii', 'google', 'twitch'], $order[1]);
+        self::assertStringContainsString('<a class="button" href="/auth/networkxxiii?next=%2Fadmin">' . self::MARK . '<span>Continue with NetWork XXIII</span></a>', $body);
+        self::assertStringContainsString('<a class="provider-button provider-google" href="/auth/google?next=%2Fadmin"><img src="/assets/providers/google.svg"', $body);
+        self::assertStringContainsString('/assets/providers/providers.css', $body);
     }
 
     public function testItAsksForTheIdAndTheNameOnly(): void

@@ -1,0 +1,101 @@
+/*
+ * The buttons that start a sign-in at a provider, on the public sign-in and account
+ * pages and on the admin sign-in. Loaded by both layouts, after site.css and admin.css.
+ *
+ * Google's and Twitch's buttons, as their brand guidelines ask, and the same as on the
+ * network's central login: Google's dark button with the "G" in Roboto Medium, and
+ * Twitch purple with the white Glitch. They look the same in every theme and keep
+ * their colours in forced-colours mode. The NetWork XXIII button is our own brand,
+ * so it stays in the theme's style, with the network's red "23" in front (below).
+ *
+ * The id inside :is() is never used. It only gives these rules an id's weight, so
+ * they win over every theme's button styles, which load after this file.
+ */
+@font-face {
+    font-family: 'Roboto';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    /* Roboto (Apache-2.0), latin subset from @fontsource/roboto 5.1.0. */
+    src: url('../fonts/roboto-500.woff2') format('woff2');
+}
+
+:is(.provider-button, #provider-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 40px;
+    margin: 0;
+    padding: 9px 12px;
+    border: 1px solid;
+    border-radius: 4px;
+    box-shadow: none;
+    font: 500 14px/20px 'Roboto', Arial, sans-serif;
+    letter-spacing: 0.25px;
+    text-align: center;
+    text-decoration: none;
+    text-shadow: none;
+    text-transform: none;
+    transform: none;
+    forced-color-adjust: none;
+}
+
+:is(.provider-button, #provider-button)::before,
+:is(.provider-button, #provider-button)::after {
+    content: none;
+}
+
+:is(.provider-button, #provider-button) img {
+    flex: none;
+    width: 20px;
+    height: 20px;
+}
+
+:is(.provider-button, #provider-button):is(:hover, :active) {
+    box-shadow: none;
+    transform: none;
+}
+
+:is(.provider-google, #provider-button) {
+    border-color: #8e918f;
+    background: #131314;
+    color: #e3e3e3;
+}
+
+:is(.provider-google, #provider-button):is(:hover, :active) {
+    border-color: #8e918f;
+    background: #2a2a2b;
+    color: #e3e3e3;
+}
+
+:is(.provider-twitch, #provider-button) {
+    border-color: #9146ff;
+    background: #9146ff;
+    color: #fff;
+}
+
+:is(.provider-twitch, #provider-button):is(:hover, :active) {
+    border-color: #772ce8;
+    background: #772ce8;
+    color: #fff;
+}
+/*
+ * The network's mark, the red "23", on the NetWork XXIII button. The red is the
+ * network's brand colour and stays as it is (never currentColor). It sits on a small
+ * white tile, so it reads on every theme's accent, an admin's own accent included,
+ * and on hover. The tile keeps its white in forced-colours mode, like the other logos.
+ */
+.provider-mark {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 1.4em;
+    height: 1.4em;
+    margin: -0.2em 0.5em -0.2em 0;
+    padding: 0.15em;
+    border-radius: 3px;
+    background: #fff;
+    object-fit: contain;
+    vertical-align: middle;
+    forced-color-adjust: none;
+}
