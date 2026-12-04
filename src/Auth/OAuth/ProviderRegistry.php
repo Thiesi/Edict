@@ -12,7 +12,8 @@ use Edict\Config;
  */
 final readonly class ProviderRegistry
 {
-    public const NAMES = ['google', 'twitch', 'networkxxiii'];
+    /** The order in which they're offered: the network's own login first, as on every network service. */
+    public const NAMES = ['networkxxiii', 'google', 'twitch'];
 
     public function __construct(private Config $config) {}
 
@@ -68,7 +69,7 @@ final readonly class ProviderRegistry
             // refuses accounts without the "edict" service itself, before Edict hears of them.
             'networkxxiii' => new Provider(
                 name: 'networkxxiii',
-                label: 'NetWork XXIII',
+                label: 'NETWORK XXIII',
                 clientId: $credentials['id'],
                 clientSecret: $credentials['secret'],
                 authorizeUrl: 'https://login.networkxxiii.de/oauth2/auth',

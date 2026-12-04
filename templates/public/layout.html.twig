@@ -32,6 +32,7 @@
     <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="/feed.atom">
     {% if meta.feed is defined %}<link rel="alternate" type="application/atom+xml" title="{{ meta.feed.title }}" href="{{ meta.feed.url }}">{% endif %}
     <link rel="stylesheet" href="/assets/site.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/assets/providers/providers.css?v={{ asset_version }}">
     <link rel="stylesheet" href="/assets/build/themes/{{ site.theme }}.css?v={{ asset_version }}">
     {% if look.accentVersion %}<link rel="stylesheet" href="/accent.css?theme={{ site.theme }}&amp;v={{ look.accentVersion }}">{% endif %}
 {% endblock %}
