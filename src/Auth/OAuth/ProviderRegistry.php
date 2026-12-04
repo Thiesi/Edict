@@ -69,7 +69,7 @@ final readonly class ProviderRegistry
             // refuses accounts without the "edict" service itself, before Edict hears of them.
             'networkxxiii' => new Provider(
                 name: 'networkxxiii',
-                label: 'NetWork XXIII',
+                label: 'NETWORK XXIII',
                 clientId: $credentials['id'],
                 clientSecret: $credentials['secret'],
                 authorizeUrl: 'https://login.networkxxiii.de/oauth2/auth',

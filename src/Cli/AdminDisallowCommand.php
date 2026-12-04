@@ -13,7 +13,7 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
-#[AsCommand(name: 'admin:disallow', description: 'Stop a Google, Twitch or NetWork XXIII account from signing in as admin; ends all admin sessions')]
+#[AsCommand(name: 'admin:disallow', description: 'Stop a Google, Twitch or NETWORK XXIII account from signing in as admin; ends all admin sessions')]
 final class AdminDisallowCommand extends Command
 {
     public function __construct(private readonly Services $services)

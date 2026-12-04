@@ -24,7 +24,7 @@ Guiding principles:
 | ✅ URLs | `/slug` for articles and static pages in one namespace |
 | ✅ Language | English interface. Each article is marked `de` or `en` |
 | ✅ Comments | posted immediately, fully nested threads |
-| ✅ Reader login | Twitch and Google OAuth, plus the NetWork XXIII central login as a third provider. Anonymous visitors can read only; commenting and voting need a login |
+| ✅ Reader login | Twitch and Google OAuth, plus the NETWORK XXIII central login as a third provider. Anonymous visitors can read only; commenting and voting need a login |
 | ✅ Admin login | allow-listed Twitch/Google accounts, or passkey, or password + TOTP (the fallback that works when a provider is down) |
 | ✅ Feed | Atom feed with full text, at launch |
 | ✅ Uploads | any file type is accepted; unknown types are always served as downloads |

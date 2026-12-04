@@ -1,7 +1,7 @@
 {#
  # Buttons that start a sign-in at a provider. Google's and Twitch's follow their brand
  # guidelines (logo, colours, and one of Google's approved texts), the same in every
- # theme; see providers.css. The NetWork XXIII button is our own brand and takes the
+ # theme; see providers.css. The NETWORK XXIII button is our own brand and takes the
  # theme's classes, passed as `plain`, with the network's red "23" mark in front.
  #}
 {% macro classes(provider, plain = '') %}{{ provider.name in ['google', 'twitch'] ? 'provider-button provider-' ~ provider.name : plain }}{% endmacro %}

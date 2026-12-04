@@ -5,7 +5,7 @@
  * Google's and Twitch's buttons, as their brand guidelines ask, and the same as on the
  * network's central login: Google's dark button with the "G" in Roboto Medium, and
  * Twitch purple with the white Glitch. They look the same in every theme and keep
- * their colours in forced-colours mode. The NetWork XXIII button is our own brand,
+ * their colours in forced-colours mode. The NETWORK XXIII button is our own brand,
  * so it stays in the theme's style, with the network's red "23" in front (below).
  *
  * The id inside :is() is never used. It only gives these rules an id's weight, so
@@ -81,7 +81,7 @@
     color: #fff;
 }
 /*
- * The network's mark, the red "23", on the NetWork XXIII button. The red is the
+ * The network's mark, the red "23", on the NETWORK XXIII button. The red is the
  * network's brand colour and stays as it is (never currentColor). It sits on a small
  * white tile, so it reads on every theme's accent, an admin's own accent included,
  * and on hover. The tile keeps its white in forced-colours mode, like the other logos.

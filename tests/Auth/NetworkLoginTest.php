@@ -8,7 +8,7 @@ use Edict\Tests\DbTestCase;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * The NetWork XXIII central login: one more provider next to Google and Twitch.
+ * The NETWORK XXIII central login: one more provider next to Google and Twitch.
  * The flow itself is the same for all of them (OAuthLoginTest); this checks what
  * is particular to this one.
  */
@@ -65,7 +65,7 @@ final class NetworkLoginTest extends DbTestCase
         foreach (['google', 'twitch', 'networkxxiii'] as $provider) {
             self::assertStringContainsString("/auth/$provider?next=", $body);
         }
-        self::assertStringContainsString('Continue with NetWork XXIII', $body);
+        self::assertStringContainsString('Continue with NETWORK XXIII', $body);
     }
 
     public function testGoogleAndTwitchFollowTheirBrandGuidelinesAndTheStationLoginTheTheme(): void
@@ -79,7 +79,7 @@ final class NetworkLoginTest extends DbTestCase
             );
             self::assertFileExists(dirname(__DIR__, 2) . "/public/assets/providers/$provider.svg");
         }
-        self::assertStringContainsString('<a class="button button-primary" href="/auth/networkxxiii?next=%2F">' . self::MARK . '<span>Continue with NetWork XXIII</span></a>', $body);
+        self::assertStringContainsString('<a class="button button-primary" href="/auth/networkxxiii?next=%2F">' . self::MARK . '<span>Continue with NETWORK XXIII</span></a>', $body);
         self::assertFileExists(dirname(__DIR__, 2) . '/public/assets/fonts/roboto-500.woff2');
     }
 
@@ -101,7 +101,7 @@ final class NetworkLoginTest extends DbTestCase
 
         preg_match_all('~href="/auth/(\w+)\?next=%2Fadmin"~', $body, $order);
         self::assertSame(['networkxxiii', 'google', 'twitch'], $order[1]);
-        self::assertStringContainsString('<a class="button" href="/auth/networkxxiii?next=%2Fadmin">' . self::MARK . '<span>Continue with NetWork XXIII</span></a>', $body);
+        self::assertStringContainsString('<a class="button" href="/auth/networkxxiii?next=%2Fadmin">' . self::MARK . '<span>Continue with NETWORK XXIII</span></a>', $body);
         self::assertStringContainsString('<a class="provider-button provider-google" href="/auth/google?next=%2Fadmin"><img src="/assets/providers/google.svg"', $body);
         self::assertStringContainsString('/assets/providers/providers.css', $body);
     }
@@ -138,7 +138,7 @@ final class NetworkLoginTest extends DbTestCase
         preg_match('/' . self::SESSION . '=([^;]+)/', $response->getHeaderLine('Set-Cookie'), $cookie);
 
         $page = (string) $this->get('/account', [self::SESSION => $cookie[1] ?? ''])->getBody();
-        self::assertStringContainsString('NetWork XXIII <span class="login-id">', $page);
+        self::assertStringContainsString('NETWORK XXIII <span class="login-id">', $page);
         self::assertStringNotContainsString('Networkxxiii', $page);
     }
 
