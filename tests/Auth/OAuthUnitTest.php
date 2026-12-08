@@ -13,9 +13,11 @@ use Edict\Auth\OAuth\StreamHttpClient;
 use Edict\Config;
 use Edict\Http\Middleware\RawCookieMiddleware;
 use Edict\Http\SessionCookie;
+use Edict\Http\SilentLoginCookie;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Response;
 
 final class OAuthUnitTest extends TestCase
 {
@@ -73,6 +75,35 @@ final class OAuthUnitTest extends TestCase
         self::assertEquals($flow, $copy);
         self::assertNull(FlowState::fromJson('not json'));
         self::assertNull(FlowState::fromJson('{"provider":"google"}'));
+    }
+
+    public function testASilentCheckSurvivesJsonAndNeverLinks(): void
+    {
+        $flow = FlowState::begin('networkxxiii', '/x', null, 123, silent: true);
+
+        self::assertTrue($flow->silent);
+        self::assertEquals($flow, FlowState::fromJson($flow->toJson()));
+        self::assertFalse(FlowState::begin('networkxxiii', '/x', 7, 123, silent: true)->silent, 'linking always asks');
+        self::assertFalse(FlowState::begin('google', '/x', null, 123)->silent);
+
+        $retry = FlowState::begin('networkxxiii', '/x', null, 123, silent: true, retried: true);
+        self::assertTrue($retry->retried);
+        self::assertEquals($retry, FlowState::fromJson($retry->toJson()));
+        self::assertFalse(FlowState::begin('networkxxiii', '/x', null, 123, retried: true)->retried, 'only a silent check retries');
+    }
+
+    public function testTheSilentMarkerIsASessionCookieWithTheHostPrefix(): void
+    {
+        $marker = new SilentLoginCookie(Config::fromEnvironment('/x', ['APP_ENV' => 'production', 'APP_SECRET' => str_repeat('k', 32)]));
+        $header = $marker->set(new Response())->getHeaderLine('Set-Cookie');
+
+        self::assertSame('__Host-edict_sso_tried=1; Path=/; HttpOnly; SameSite=Lax; Secure', $header);
+
+        $request = (new ServerRequestFactory())->createServerRequest('GET', '/');
+        self::assertFalse(SilentLoginCookie::hinted($request));
+        self::assertTrue(SilentLoginCookie::hinted($request->withCookieParams(['nx_sso_hint' => '1'])));
+        self::assertFalse($marker->tried($request->withCookieParams(['edict_sso_tried' => '1'])), 'without the prefix, another subdomain could have set it');
+        self::assertTrue($marker->tried($request->withCookieParams(['__Host-edict_sso_tried' => '1'])));
     }
 
     public function testChallengeMatchesRfc7636Example(): void

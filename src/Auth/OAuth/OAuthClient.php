@@ -25,7 +25,7 @@ final readonly class OAuthClient
             'nonce' => $flow->nonce,
             'code_challenge' => $flow->challenge(),
             'code_challenge_method' => 'S256',
-        ] + $provider->authorizeParams, '', '&', PHP_QUERY_RFC3986);
+        ] + ($flow->silent && !$flow->retried ? ['prompt' => 'none'] : []) + $provider->authorizeParams, '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
