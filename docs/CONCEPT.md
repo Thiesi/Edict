@@ -24,7 +24,7 @@ Guiding principles:
 | ✅ URLs | `/slug` for articles and static pages in one namespace |
 | ✅ Language | English interface. Each article is marked `de` or `en` |
 | ✅ Comments | posted immediately, fully nested threads |
-| ✅ Reader login | Twitch and Google OAuth, plus the NETWORK XXIII central login as a third provider. Anonymous visitors can read only; commenting and voting need a login. A reader already signed in at the central login is signed in without a prompt: once per browser session, only when the central login's `nx_sso_hint` cookie is there, never for a new account or the admin (`SilentLogin`) |
+| ✅ Reader login | Twitch and Google OAuth, plus the NETWORK XXIII central login as a third provider. Anonymous visitors can read only; commenting and voting need a login. A reader already signed in at the central login is signed in without a prompt: once per browser session, only when the central login's `nx_sso_hint` cookie is there, never for a new account (`SilentLogin`). The admin, with the central login allowed for them, gets an admin session the same way, on public pages and on `/admin/login` |
 | ✅ Admin login | allow-listed Twitch/Google accounts, or passkey, or password + TOTP (the fallback that works when a provider is down) |
 | ✅ Feed | Atom feed with full text, at launch |
 | ✅ Uploads | any file type is accepted; unknown types are always served as downloads |

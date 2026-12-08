@@ -16,9 +16,9 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Signs in a reader who is already signed in at the NETWORK XXIII central login,
- * without a prompt: once per browser session, on a public page, and only when the
- * central login's hint cookie is there. Everyone else, crawlers included, never sees
+ * Signs in a reader, or the admin, who is already signed in at the NETWORK XXIII
+ * central login, without a prompt: once per browser session, on a public page or the
+ * admin sign-in page, and only when the central login's hint cookie is there. Everyone else, crawlers included, never sees
  * a redirect. The callback (OAuthController) brings the visitor back to the same
  * page, signed in or anonymous as before, and never shows an error.
  */

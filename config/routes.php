@@ -62,7 +62,7 @@ return static function (App $app): void {
         $group->post('/comments/{id:[0-9]+}/delete', [CommentController::class, 'deleteOwn']);
     })->add(RequireLogin::class);
 
-    $app->get('/admin/login', [AdminAuthController::class, 'showLogin']);
+    $app->get('/admin/login', [AdminAuthController::class, 'showLogin'])->add(SilentLogin::class);
     $app->post('/admin/login', [AdminAuthController::class, 'login']);
     $app->post('/admin/passkey/options', [PasskeyController::class, 'loginOptions']);
     $app->post('/admin/passkey/login', [PasskeyController::class, 'login']);

@@ -11,8 +11,9 @@ use Edict\Tests\DbTestCase;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * The silent sign-in check with the NETWORK XXIII central login: a reader already
- * signed in there is signed in here without a prompt, once per browser session.
+ * The silent sign-in check with the NETWORK XXIII central login: a reader, or the
+ * admin, already signed in there is signed in here without a prompt, once per
+ * browser session.
  */
 final class SilentLoginTest extends DbTestCase
 {
@@ -76,6 +77,27 @@ final class SilentLoginTest extends DbTestCase
         $query = http_build_query($answer + ['state' => $flow['params']['state']]);
 
         return $this->get("/auth/networkxxiii/callback?$query", [self::FLOW => $flow['cookie']] + self::HINT + [self::TRIED => '1']);
+    }
+
+    private function allowTheCentralLoginForTheAdmin(): void
+    {
+        $this->service(AdminAccount::class)->create('sovereign', 'correct horse battery');
+        $this->service(Accounts::class)->allowForAdmin('networkxxiii', self::SUBJECT);
+    }
+
+    /**
+     * @return string the session token
+     */
+    private function assertAdminSession(ResponseInterface $response): string
+    {
+        $token = self::cookieFrom($response, self::SESSION);
+        self::assertNotNull($token);
+        self::assertStringContainsString('Max-Age=' . SessionStore::ADMIN_TTL, implode("\n", $response->getHeader('Set-Cookie')));
+        $session = $this->service(SessionStore::class)->load($token);
+        self::assertNotNull($session);
+        self::assertTrue($session->isAdmin);
+
+        return $token;
     }
 
     private function countRows(string $sql): int
@@ -169,7 +191,7 @@ final class SilentLoginTest extends DbTestCase
         foreach ($headers as $header) {
             self::assertSame(200, $this->get('/archive', self::HINT, $header)->getStatusCode(), (string) json_encode($header));
         }
-        foreach (['/login', '/admin/login', '/feed.atom', '/robots.txt', '/healthz'] as $path) {
+        foreach (['/login', '/feed.atom', '/robots.txt', '/healthz'] as $path) {
             self::assertNotSame(303, $this->get($path, self::HINT)->getStatusCode(), $path);
         }
         self::assertSame('/login', $this->get('/account', self::HINT)->getHeaderLine('Location'));
@@ -223,20 +245,25 @@ final class SilentLoginTest extends DbTestCase
         }
     }
 
-    public function testTheRetryNeverSignsUpOrSignsInTheAdmin(): void
+    public function testTheRetryNeverSignsUp(): void
     {
         $retry = self::flowFrom($this->answer($this->check(), ['error' => 'consent_required']));
         $response = $this->answer($retry);
-        self::assertNull(self::cookieFrom($response, self::SESSION));
-        self::assertSame(0, $this->countRows('SELECT count(*) FROM app_user'));
 
-        $this->service(AdminAccount::class)->create('sovereign', 'correct horse battery');
-        $this->service(Accounts::class)->allowForAdmin('networkxxiii', self::SUBJECT);
-        $retry = self::flowFrom($this->answer($this->check(), ['error' => 'consent_required']));
-        $response = $this->answer($retry);
         self::assertSame('/archive?page=2', $response->getHeaderLine('Location'));
         self::assertNull(self::cookieFrom($response, self::SESSION));
-        self::assertSame(0, $this->countRows('SELECT count(*) FROM session'));
+        self::assertSame(0, $this->countRows('SELECT count(*) FROM app_user'));
+    }
+
+    public function testTheRetrySignsInTheAdminToo(): void
+    {
+        $this->allowTheCentralLoginForTheAdmin();
+        $retry = self::flowFrom($this->answer($this->check(), ['error' => 'consent_required']));
+
+        $response = $this->answer($retry);
+
+        self::assertSame('/archive?page=2', $response->getHeaderLine('Location'));
+        $this->assertAdminSession($response);
     }
 
     public function testAnExistingReaderIsSignedInAndBackOnThePage(): void
@@ -264,14 +291,41 @@ final class SilentLoginTest extends DbTestCase
         self::assertSame(0, $this->countRows('SELECT count(*) FROM user_identity'));
     }
 
-    public function testTheAdminIsNeverSignedInSilently(): void
+    public function testTheAdminGetsAnAdminSessionSilently(): void
     {
-        $this->service(AdminAccount::class)->create('sovereign', 'correct horse battery');
-        $this->service(Accounts::class)->allowForAdmin('networkxxiii', self::SUBJECT);
+        $this->allowTheCentralLoginForTheAdmin();
 
         $response = $this->answer($this->check());
 
         self::assertSame('/archive?page=2', $response->getHeaderLine('Location'));
+        $this->assertAdminSession($response);
+        self::assertSame(1, $this->countRows('SELECT count(*) FROM session'));
+    }
+
+    public function testTheAdminSignInPageChecksTooAndLeadsToTheDashboard(): void
+    {
+        $this->allowTheCentralLoginForTheAdmin();
+        self::assertSame('/admin/login', $this->get('/admin', self::HINT)->getHeaderLine('Location'));
+
+        $response = $this->answer($this->check('/admin/login'));
+
+        self::assertSame('/admin/login', $response->getHeaderLine('Location'));
+        $token = $this->assertAdminSession($response);
+        self::assertSame('/admin', $this->get('/admin/login', [self::SESSION => $token] + self::HINT + [self::TRIED => '1'])->getHeaderLine('Location'));
+    }
+
+    public function testNoCheckOnTheAdminSignInPageOnceTried(): void
+    {
+        self::assertSame(200, $this->get('/admin/login', self::HINT + [self::TRIED => '1'])->getStatusCode());
+    }
+
+    public function testAnAdminWhoseCentralLoginIsNotAllowedStaysSignedOut(): void
+    {
+        $this->service(AdminAccount::class)->create('sovereign', 'correct horse battery');
+
+        $response = $this->answer($this->check('/admin/login'));
+
+        self::assertSame('/admin/login', $response->getHeaderLine('Location'));
         self::assertNull(self::cookieFrom($response, self::SESSION));
         self::assertSame(0, $this->countRows('SELECT count(*) FROM session'));
     }
