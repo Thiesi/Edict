@@ -132,6 +132,14 @@ final class SilentLoginTest extends DbTestCase
         self::assertSame(200, $this->get('/archive', self::HINT + [self::TRIED => '1'])->getStatusCode());
     }
 
+    public function testItLeavesASignInUnderWayAlone(): void
+    {
+        $started = $this->get('/auth/google');
+        $flow = (string) self::cookieFrom($started, self::FLOW);
+
+        self::assertSame(200, $this->get('/archive', self::HINT + [self::FLOW => $flow])->getStatusCode());
+    }
+
     public function testNoCheckForASignedInReader(): void
     {
         $this->existingReader();

@@ -53,6 +53,7 @@ final readonly class SilentLogin implements MiddlewareInterface
 
     /**
      * A page a person opened in the browser: not a prefetch, not a frame, not a script.
+     * Not while a sign-in they started is under way, whose flow cookie it would replace.
      */
     private function worthTrying(ServerRequestInterface $request): bool
     {
@@ -60,6 +61,7 @@ final readonly class SilentLogin implements MiddlewareInterface
             && !$request->getAttribute(SessionMiddleware::ATTRIBUTE) instanceof Session
             && SilentLoginCookie::hinted($request)
             && !$this->marker->tried($request)
+            && $this->flowCookie->read($request) === null
             && in_array($request->getHeaderLine('Sec-Fetch-Mode'), ['', 'navigate'], true)
             && in_array($request->getHeaderLine('Sec-Fetch-Dest'), ['', 'document'], true)
             && $request->getHeaderLine('Sec-Purpose') === ''
