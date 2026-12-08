@@ -22,9 +22,11 @@ final readonly class FlowState
         public ?int $linkUserId,
         public int $expiresAt,
         public bool $combine = false,
+        // A silent sign-in check (prompt=none): it never creates an account or shows an error.
+        public bool $silent = false,
     ) {}
 
-    public static function begin(string $provider, string $next, ?int $linkUserId, int $expiresAt, bool $combine = false): self
+    public static function begin(string $provider, string $next, ?int $linkUserId, int $expiresAt, bool $combine = false, bool $silent = false): self
     {
         return new self(
             $provider,
@@ -35,6 +37,7 @@ final readonly class FlowState
             $linkUserId,
             $expiresAt,
             $combine && $linkUserId !== null,
+            $silent && $linkUserId === null,
         );
     }
 
@@ -81,11 +84,12 @@ final readonly class FlowState
             || !is_int($data['expiresAt'] ?? null)
             || !($link === null || is_int($link))
             || !is_bool($data['combine'] ?? false)
+            || !is_bool($data['silent'] ?? false)
         ) {
             return null;
         }
 
-        return new self($data['provider'], $data['state'], $data['nonce'], $data['verifier'], $data['next'], $link, $data['expiresAt'], ($data['combine'] ?? false) === true);
+        return new self($data['provider'], $data['state'], $data['nonce'], $data['verifier'], $data['next'], $link, $data['expiresAt'], ($data['combine'] ?? false) === true, ($data['silent'] ?? false) === true);
     }
 
     private static function random(): string

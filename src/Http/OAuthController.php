@@ -29,6 +29,9 @@ use Twig\Environment;
  */
 final readonly class OAuthController
 {
+    /** What a silent check (prompt=none) answers when it can't sign anyone in. Not worth a log line. */
+    private const SILENT_ANSWERS = ['login_required', 'interaction_required', 'consent_required', 'access_denied'];
+
     public function __construct(
         private Environment $twig,
         private ProviderRegistry $providers,
@@ -171,7 +174,13 @@ final readonly class OAuthController
         // Not counted as a failure: any site can make a browser request this URL, and
         // that must not be able to lock its owner out. It costs no provider request.
         if ($flow === null || $flow->provider !== $provider->name || !hash_equals($flow->state, self::param($query, 'state'))) {
-            return self::redirect($response, $home . '?notice=expired');
+            // Only a silent check gets these answers: its visitor never asked to sign in.
+            $silent = in_array(self::param($query, 'error'), ['login_required', 'interaction_required', 'consent_required'], true);
+
+            return self::redirect($response, $silent ? '/' : $home . '?notice=expired');
+        }
+        if ($flow->silent) {
+            return $this->silentLogIn($provider, $flow, $query, $session, $ip, $response);
         }
 
         $code = self::param($query, 'code');
@@ -189,9 +198,7 @@ final readonly class OAuthController
             $identity = $this->client->identify($provider, $flow, $code);
         } catch (OAuthException $e) {
             $this->throttle->recordOAuthFailure($ip);
-            if ($this->config->env !== 'test') {
-                error_log('OAuth login failed: ' . $e->getMessage());
-            }
+            $this->log('OAuth login failed: ' . $e->getMessage());
 
             return self::redirect($response, $home . '?notice=provider-error');
         }
@@ -220,6 +227,56 @@ final readonly class OAuthController
         $target = $account['created'] ? '/account?notice=welcome' . $hint : $flow->next;
 
         return self::redirect($this->sessionCookie->set($response, $token, $ttl), $target);
+    }
+
+    /**
+     * The end of a silent check (see SilentLogin). Whatever happens, the visitor goes
+     * back to the page they opened, without a notice. Only an existing reader account
+     * is signed in: a new account, or a link, needs the person to ask for it, and an
+     * admin session always comes from a deliberate sign-in.
+     *
+     * @param array<string, mixed> $query
+     */
+    private function silentLogIn(Provider $provider, FlowState $flow, array $query, ?Session $session, string $ip, ResponseInterface $response): ResponseInterface
+    {
+        $code = self::param($query, 'code');
+        if ($code === '') {
+            $error = self::param($query, 'error');
+            if (!in_array($error, self::SILENT_ANSWERS, true)) {
+                $this->log("Silent sign-in at {$provider->label} answered: " . (substr((string) preg_replace('/[^a-z_]/', '', $error), 0, 40) ?: 'no code'));
+            }
+
+            return self::redirect($response, $flow->next);
+        }
+        if ($session !== null || $this->throttle->isOAuthBlocked($ip)) {
+            return self::redirect($response, $flow->next);
+        }
+
+        try {
+            $identity = $this->client->identify($provider, $flow, $code);
+        } catch (OAuthException $e) {
+            $this->throttle->recordOAuthFailure($ip);
+            $this->log('Silent sign-in failed: ' . $e->getMessage());
+
+            return self::redirect($response, $flow->next);
+        }
+
+        $account = $this->accounts->find($identity);
+        if ($account === null || $account['isAdmin']) {
+            return self::redirect($response, $flow->next);
+        }
+
+        $token = $this->sessions->create($account['id'], SessionStore::READER_TTL);
+        $response = $this->lastProvider->set($response, $provider->name);
+
+        return self::redirect($this->sessionCookie->set($response, $token, SessionStore::READER_TTL), $flow->next);
+    }
+
+    private function log(string $message): void
+    {
+        if ($this->config->env !== 'test') {
+            error_log($message);
+        }
     }
 
     private function link(ProviderIdentity $identity, int $linkUserId, bool $combine, ?Session $session, ResponseInterface $response): ResponseInterface

@@ -43,6 +43,7 @@ final readonly class AdminAuthController
         private StepUp $stepUp,
         private Restore $restorer,
         private Views $views,
+        private SilentLoginCookie $silentLogin,
     ) {}
 
     public function showLogin(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -168,7 +169,7 @@ final readonly class AdminAuthController
             $this->sessions->destroy($session);
         }
 
-        return self::redirect($this->cookie->clear($response), '/admin/login');
+        return self::redirect($this->silentLogin->set($this->cookie->clear($response)), '/admin/login');
     }
 
     public function logoutEverywhere(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -178,7 +179,7 @@ final readonly class AdminAuthController
             $this->sessions->destroyAllForUser($session->userId);
         }
 
-        return self::redirect($this->cookie->clear($response), '/admin/login');
+        return self::redirect($this->silentLogin->set($this->cookie->clear($response)), '/admin/login');
     }
 
     private function renderLogin(ServerRequestInterface $request, ResponseInterface $response, ?string $error): ResponseInterface

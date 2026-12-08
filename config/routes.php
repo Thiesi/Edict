@@ -13,6 +13,7 @@ use Edict\Http\MediaController;
 use Edict\Http\MediaLibraryController;
 use Edict\Http\Middleware\RequireAdmin;
 use Edict\Http\Middleware\RequireLogin;
+use Edict\Http\Middleware\SilentLogin;
 use Edict\Http\OAuthController;
 use Edict\Http\PasskeyController;
 use Edict\Http\PreviewLinkController;
@@ -24,14 +25,15 @@ use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
 
 return static function (App $app): void {
-    $app->get('/', [PublicController::class, 'home']);
-    $app->get('/archive', [PublicController::class, 'archive']);
-    $app->get('/search', [PublicController::class, 'search']);
+    // The public pages, where a reader signed in at the central login is signed in here too.
+    $app->get('/', [PublicController::class, 'home'])->add(SilentLogin::class);
+    $app->get('/archive', [PublicController::class, 'archive'])->add(SilentLogin::class);
+    $app->get('/search', [PublicController::class, 'search'])->add(SilentLogin::class);
     $app->get('/feed.atom', [FeedController::class, 'site']);
     $app->get('/tag/{slug:[a-z0-9-]+}/feed.atom', [FeedController::class, 'tag']);
     $app->get('/sitemap.xml', [FeedController::class, 'sitemap']);
     $app->get('/robots.txt', [FeedController::class, 'robots']);
-    $app->get('/tag/{slug:[a-z0-9-]+}', [PublicController::class, 'tag']);
+    $app->get('/tag/{slug:[a-z0-9-]+}', [PublicController::class, 'tag'])->add(SilentLogin::class);
     $app->get('/healthz', HealthAction::class);
     $app->get('/preview/{token:' . PreviewLinks::TOKEN_PATTERN . '}', [PreviewLinkController::class, 'show']);
 
@@ -125,5 +127,5 @@ return static function (App $app): void {
     $app->get('/media/{path:.+}', [MediaController::class, 'serve']);
 
     // Last, and only for valid slugs: anything else never reaches the database.
-    $app->get('/{slug:[a-z0-9]+(?:-[a-z0-9]+)*}', [PublicController::class, 'article']);
+    $app->get('/{slug:[a-z0-9]+(?:-[a-z0-9]+)*}', [PublicController::class, 'article'])->add(SilentLogin::class);
 };

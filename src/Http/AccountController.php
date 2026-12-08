@@ -31,6 +31,7 @@ final readonly class AccountController
         private AdminAccount $admin,
         private StepUp $stepUp,
         private SecurityNotice $notices,
+        private SilentLoginCookie $silentLogin,
     ) {}
 
     public function show(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -116,14 +117,15 @@ final readonly class AccountController
     {
         $this->sessions->destroy(self::session($request));
 
-        return self::redirect($this->cookie->clear($response), '/');
+        // Signed out here means signed out here, even while the central login still knows them.
+        return self::redirect($this->silentLogin->set($this->cookie->clear($response)), '/');
     }
 
     public function logoutEverywhere(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $this->sessions->destroyAllForUser(self::session($request)->userId);
 
-        return self::redirect($this->cookie->clear($response), '/');
+        return self::redirect($this->silentLogin->set($this->cookie->clear($response)), '/');
     }
 
     public function delete(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -138,7 +140,7 @@ final readonly class AccountController
 
         $this->accounts->delete($session->userId);
 
-        return self::redirect($this->lastProvider->clear($this->cookie->clear($response)), '/');
+        return self::redirect($this->silentLogin->set($this->lastProvider->clear($this->cookie->clear($response))), '/');
     }
 
     private static function session(ServerRequestInterface $request): Session

@@ -54,6 +54,16 @@ final readonly class Accounts
     }
 
     /**
+     * The account of this identity, if it has one.
+     *
+     * @return array{id: int, isAdmin: bool}|null
+     */
+    public function find(ProviderIdentity $identity): ?array
+    {
+        return $this->owner($identity->provider, $identity->subject);
+    }
+
+    /**
      * Returns the account of this identity, creating one on first login.
      *
      * @return array{id: int, isAdmin: bool, created: bool}

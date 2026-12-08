@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Edict\Http\Middleware;
+
+use Edict\Auth\OAuth\OAuthClient;
+use Edict\Auth\OAuth\ProviderRegistry;
+use Edict\Auth\Session;
+use Edict\Http\FlowCookie;
+use Edict\Http\SilentLoginCookie;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+/**
+ * Signs in a reader who is already signed in at the NETWORK XXIII central login,
+ * without a prompt: once per browser session, on a public page, and only when the
+ * central login's hint cookie is there. Everyone else, crawlers included, never sees
+ * a redirect. The callback (OAuthController) brings the visitor back to the same
+ * page, signed in or anonymous as before, and never shows an error.
+ */
+final readonly class SilentLogin implements MiddlewareInterface
+{
+    public const PROVIDER = 'networkxxiii';
+
+    public function __construct(
+        private ResponseFactoryInterface $responses,
+        private ProviderRegistry $providers,
+        private OAuthClient $client,
+        private FlowCookie $flowCookie,
+        private SilentLoginCookie $marker,
+    ) {}
+
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $provider = $this->worthTrying($request) ? $this->providers->get(self::PROVIDER) : null;
+        if ($provider === null) {
+            return $handler->handle($request);
+        }
+
+        $uri = $request->getUri();
+        $next = $uri->getPath() . ($uri->getQuery() === '' ? '' : '?' . $uri->getQuery());
+        $flow = $this->flowCookie->begin($provider->name, $next, null, silent: true);
+        $response = $this->responses->createResponse(303)
+            ->withHeader('Location', $this->client->authorizationUrl($provider, $flow))
+            ->withHeader('Cache-Control', 'no-store');
+
+        return $this->marker->set($this->flowCookie->set($response, $flow));
+    }
+
+    /**
+     * A page a person opened in the browser: not a prefetch, not a frame, not a script.
+     */
+    private function worthTrying(ServerRequestInterface $request): bool
+    {
+        return $request->getMethod() === 'GET'
+            && !$request->getAttribute(SessionMiddleware::ATTRIBUTE) instanceof Session
+            && SilentLoginCookie::hinted($request)
+            && !$this->marker->tried($request)
+            && in_array($request->getHeaderLine('Sec-Fetch-Mode'), ['', 'navigate'], true)
+            && in_array($request->getHeaderLine('Sec-Fetch-Dest'), ['', 'document'], true)
+            && $request->getHeaderLine('Sec-Purpose') === ''
+            && $request->getHeaderLine('Purpose') === '';
+    }
+}
