@@ -231,9 +231,11 @@ final readonly class OAuthController
 
     /**
      * The end of a silent check (see SilentLogin). Whatever happens, the visitor goes
-     * back to the page they opened, without a notice. Only an existing reader account
-     * is signed in: a new account, or a link, needs the person to ask for it, and an
-     * admin session always comes from a deliberate sign-in.
+     * back to the page they opened, without a notice. Only an existing account is
+     * signed in: a new account, or a link, needs the person to ask for it. The admin
+     * gets an admin session, as a click on the central login's button would give them
+     * (the owner's choice): with the central login allowed for the admin, the admin is
+     * exactly as safe as that login either way.
      *
      * Hydra only accepts consent it remembers for prompt=none, so a browser's first
      * check with Edict comes back consent_required, after the central login itself
@@ -274,14 +276,15 @@ final readonly class OAuthController
         }
 
         $account = $this->accounts->find($identity);
-        if ($account === null || $account['isAdmin']) {
+        if ($account === null) {
             return self::redirect($response, $flow->next);
         }
 
-        $token = $this->sessions->create($account['id'], SessionStore::READER_TTL);
+        $ttl = $account['isAdmin'] ? SessionStore::ADMIN_TTL : SessionStore::READER_TTL;
+        $token = $this->sessions->create($account['id'], $ttl);
         $response = $this->lastProvider->set($response, $provider->name);
 
-        return self::redirect($this->sessionCookie->set($response, $token, SessionStore::READER_TTL), $flow->next);
+        return self::redirect($this->sessionCookie->set($response, $token, $ttl), $flow->next);
     }
 
     private function log(string $message): void
