@@ -85,6 +85,11 @@ final class OAuthUnitTest extends TestCase
         self::assertEquals($flow, FlowState::fromJson($flow->toJson()));
         self::assertFalse(FlowState::begin('networkxxiii', '/x', 7, 123, silent: true)->silent, 'linking always asks');
         self::assertFalse(FlowState::begin('google', '/x', null, 123)->silent);
+
+        $retry = FlowState::begin('networkxxiii', '/x', null, 123, silent: true, retried: true);
+        self::assertTrue($retry->retried);
+        self::assertEquals($retry, FlowState::fromJson($retry->toJson()));
+        self::assertFalse(FlowState::begin('networkxxiii', '/x', null, 123, retried: true)->retried, 'only a silent check retries');
     }
 
     public function testTheSilentMarkerIsASessionCookieWithTheHostPrefix(): void

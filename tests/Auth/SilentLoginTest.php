@@ -43,7 +43,14 @@ final class SilentLoginTest extends DbTestCase
      */
     private function check(string $path = '/archive?page=2'): array
     {
-        $response = $this->get($path, self::HINT, ['Sec-Fetch-Mode' => 'navigate', 'Sec-Fetch-Dest' => 'document']);
+        return self::flowFrom($this->get($path, self::HINT, ['Sec-Fetch-Mode' => 'navigate', 'Sec-Fetch-Dest' => 'document']));
+    }
+
+    /**
+     * @return array{cookie: string, params: array<string, string>}
+     */
+    private static function flowFrom(ResponseInterface $response): array
+    {
         self::assertSame(303, $response->getStatusCode());
         self::assertStringStartsWith('https://login.networkxxiii.de/oauth2/auth?', $response->getHeaderLine('Location'));
         parse_str((string) parse_url($response->getHeaderLine('Location'), PHP_URL_QUERY), $params);
@@ -171,7 +178,7 @@ final class SilentLoginTest extends DbTestCase
 
     public function testNotSignedInCentrallyMeansBackToThePageQuietly(): void
     {
-        foreach (['login_required', 'interaction_required', 'consent_required', 'access_denied', 'server_error'] as $error) {
+        foreach (['login_required', 'interaction_required', 'access_denied', 'server_error'] as $error) {
             $response = $this->answer($this->check(), ['error' => $error]);
 
             self::assertSame(303, $response->getStatusCode(), $error);
@@ -180,6 +187,56 @@ final class SilentLoginTest extends DbTestCase
             self::assertSame('', self::cookieFrom($response, self::FLOW), 'the flow cookie is cleared');
         }
         self::assertSame([], $this->http->requests, 'no token request');
+    }
+
+    public function testConsentRequiredAsksOnceMoreWithoutPromptNone(): void
+    {
+        $this->existingReader();
+        $first = $this->check();
+
+        $again = $this->answer($first, ['error' => 'consent_required']);
+        $retry = self::flowFrom($again);
+
+        self::assertSame('no-store', $again->getHeaderLine('Cache-Control'));
+        self::assertArrayNotHasKey('prompt', $retry['params']);
+        self::assertSame('openid profile', $retry['params']['scope']);
+        self::assertNotSame($first['params']['state'], $retry['params']['state']);
+        self::assertNotSame($first['params']['nonce'], $retry['params']['nonce']);
+        self::assertNotSame($first['params']['code_challenge'], $retry['params']['code_challenge']);
+        self::assertCount(1, array_filter($again->getHeader('Set-Cookie'), static fn(string $h): bool => str_starts_with($h, self::FLOW . '=')), 'one flow cookie, the new one');
+        self::assertNull(self::cookieFrom($again, self::SESSION));
+
+        $signedIn = $this->answer($retry);
+        self::assertSame('/archive?page=2', $signedIn->getHeaderLine('Location'));
+        self::assertNotNull(self::cookieFrom($signedIn, self::SESSION));
+    }
+
+    public function testTheRetryGetsNoRetryAndIsQuietToo(): void
+    {
+        $retry = self::flowFrom($this->answer($this->check(), ['error' => 'consent_required']));
+
+        foreach (['consent_required', 'login_required', 'access_denied'] as $error) {
+            $response = $this->answer($retry, ['error' => $error]);
+
+            self::assertSame('/archive?page=2', $response->getHeaderLine('Location'), $error);
+            self::assertNull(self::cookieFrom($response, self::SESSION), $error);
+        }
+    }
+
+    public function testTheRetryNeverSignsUpOrSignsInTheAdmin(): void
+    {
+        $retry = self::flowFrom($this->answer($this->check(), ['error' => 'consent_required']));
+        $response = $this->answer($retry);
+        self::assertNull(self::cookieFrom($response, self::SESSION));
+        self::assertSame(0, $this->countRows('SELECT count(*) FROM app_user'));
+
+        $this->service(AdminAccount::class)->create('sovereign', 'correct horse battery');
+        $this->service(Accounts::class)->allowForAdmin('networkxxiii', self::SUBJECT);
+        $retry = self::flowFrom($this->answer($this->check(), ['error' => 'consent_required']));
+        $response = $this->answer($retry);
+        self::assertSame('/archive?page=2', $response->getHeaderLine('Location'));
+        self::assertNull(self::cookieFrom($response, self::SESSION));
+        self::assertSame(0, $this->countRows('SELECT count(*) FROM session'));
     }
 
     public function testAnExistingReaderIsSignedInAndBackOnThePage(): void

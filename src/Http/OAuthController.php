@@ -235,6 +235,12 @@ final readonly class OAuthController
      * is signed in: a new account, or a link, needs the person to ask for it, and an
      * admin session always comes from a deliberate sign-in.
      *
+     * Hydra only accepts consent it remembers for prompt=none, so a browser's first
+     * check with Edict comes back consent_required, after the central login itself
+     * succeeded. The check then asks once more without prompt=none: the central login
+     * reuses its session and implies consent, so no page shows, and from then on it
+     * remembers. The retry follows the same rules and gets no retry of its own.
+     *
      * @param array<string, mixed> $query
      */
     private function silentLogIn(Provider $provider, FlowState $flow, array $query, ?Session $session, string $ip, ResponseInterface $response): ResponseInterface
@@ -242,6 +248,12 @@ final readonly class OAuthController
         $code = self::param($query, 'code');
         if ($code === '') {
             $error = self::param($query, 'error');
+            if ($error === 'consent_required' && !$flow->retried && $session === null) {
+                $retry = $this->flowCookie->begin($provider->name, $flow->next, null, silent: true, retried: true);
+
+                // Replaces the flow cookie that the callback just cleared.
+                return $this->leaveFor($provider, $retry, $response->withoutHeader('Set-Cookie'));
+            }
             if (!in_array($error, self::SILENT_ANSWERS, true)) {
                 $this->log("Silent sign-in at {$provider->label} answered: " . (substr((string) preg_replace('/[^a-z_]/', '', $error), 0, 40) ?: 'no code'));
             }
