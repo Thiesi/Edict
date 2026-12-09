@@ -130,9 +130,14 @@ final class AdminEmailTest extends DbTestCase
     {
         $admin = $this->admin();
         $page = (string) $this->get('/account', $admin['cookies'])->getBody();
-        self::assertStringContainsString('action="/account/admin-email"', $page);
+        self::assertStringContainsString('id="admin-email" method="post" action="/account/admin-email" novalidate', $page);
 
-        self::assertSame('/account?notice=admin-not-confirmed', $this->setAddress($admin, 'me@example.org', '000000')->getHeaderLine('Location'));
+        self::assertSame('/account?notice=admin-confirm-missing&form=admin-email#admin-email', $this->post('/account/admin-email', [
+            '_csrf' => $admin['csrf'], 'email' => 'me@example.org', 'password' => '', 'code' => '',
+        ], $admin['cookies'])->getHeaderLine('Location'));
+        self::assertNull($this->service(AdminAccount::class)->email());
+
+        self::assertSame('/account?notice=admin-not-confirmed&form=admin-email#admin-email', $this->setAddress($admin, 'me@example.org', '000000')->getHeaderLine('Location'));
         self::assertSame('/account?notice=admin-email-invalid', $this->setAddress($admin, 'not an address')->getHeaderLine('Location'));
         self::assertNull($this->service(AdminAccount::class)->email());
 

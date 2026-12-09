@@ -116,7 +116,7 @@ final readonly class OAuthController
 
         $confirmed = $this->stepUp->confirm($request, $session);
         if ($confirmed !== 'ok') {
-            return self::redirect($response, '/account?notice=' . $confirmed);
+            return self::redirect($response, Notices::confirmFailed('admin-logins', $confirmed));
         }
 
         if ($verb === 'add') {
