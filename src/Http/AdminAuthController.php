@@ -109,6 +109,7 @@ final readonly class AdminAuthController
         if ($confirmed !== 'ok') {
             return $this->renderDashboard($request, $response->withStatus($confirmed === 'throttled' ? 429 : 403), ['restore_error' => match ($confirmed) {
                 'throttled' => 'Too many failed attempts. Please try again later.',
+                'admin-confirm-missing' => 'Please enter your password and authenticator code.',
                 'admin-cli' => 'This admin account has no password to confirm with. Run bin/edict content:restore on the server instead.',
                 default => 'That password or code is not valid, so nothing was restored. Each code works only once, so you may need to wait for the next one.',
             }]);

@@ -54,6 +54,8 @@ final readonly class AccountController
             'identities' => $identities,
             'linkable' => $linkable,
             'welcome' => ($query['notice'] ?? null) === 'welcome',
+            // The form whose password and code were missing or wrong: the notice goes there.
+            'confirm_form' => $session->isAdmin && in_array($query['form'] ?? null, ['admin-logins', 'admin-email'], true) ? $query['form'] : null,
             'last_provider' => $last,
             'can_remove' => !$session->isAdmin && count($identities) > 1,
             'providers' => $this->providers->all(),
@@ -97,7 +99,7 @@ final readonly class AccountController
         }
         $confirmed = $this->stepUp->confirm($request, $session);
         if ($confirmed !== 'ok') {
-            return self::redirect($response, '/account?notice=' . $confirmed);
+            return self::redirect($response, Notices::confirmFailed('admin-email', $confirmed));
         }
         $old = $this->admin->email();
         try {

@@ -31,6 +31,7 @@ final class Notices
         'last-login' => 'That is the only login of this account, so it can’t be removed.',
         'provider-in-use' => 'This account already has a login with that provider.',
         'admin-cli' => 'Change the admin’s logins in the form below, with your password and authenticator code.',
+        'admin-confirm-missing' => 'Please enter your password and authenticator code first, then choose again. Nothing was changed.',
         'admin-not-confirmed' => 'That password or code is not valid, so nothing was changed. Each code works only once, so you may need to wait for the next one.',
         'admin-unlinked' => 'The login was removed, and every other admin session has ended.',
         'admin-email-saved' => 'The notification address was saved.',
@@ -46,6 +47,17 @@ final class Notices
         $key = $request->getQueryParams()['notice'] ?? null;
 
         return is_string($key) ? self::text($key) : null;
+    }
+
+    /**
+     * Where a form that asks for the password and code sends a failed confirmation:
+     * back to that form, which shows the notice and puts the cursor in the password.
+     *
+     * @param 'admin-logins'|'admin-email' $form
+     */
+    public static function confirmFailed(string $form, string $key): string
+    {
+        return "/account?notice=$key&form=$form#$form";
     }
 
     public static function text(string $key): ?string

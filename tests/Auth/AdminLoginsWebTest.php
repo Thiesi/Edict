@@ -132,14 +132,48 @@ final class AdminLoginsWebTest extends DbTestCase
 
         $wrong = $this->change($cookies, 'add:google', '000000');
 
-        self::assertSame('/account?notice=admin-not-confirmed', $wrong->getHeaderLine('Location'));
+        self::assertSame('/account?notice=admin-not-confirmed&form=admin-logins#admin-logins', $wrong->getHeaderLine('Location'));
         self::assertSame([], array_filter($wrong->getHeader('Set-Cookie'), static fn(string $h): bool => str_starts_with($h, self::FLOW . '=')));
         self::assertSame(403, $this->post('/account/admin-logins', ['action' => 'add:google'], $cookies)->getStatusCode());
 
         // A code can't be used twice.
         $code = $this->code();
         self::assertSame(303, $this->change($cookies, 'add:google', $code)->getStatusCode());
-        self::assertSame('/account?notice=admin-not-confirmed', $this->change($cookies, 'add:google', $code)->getHeaderLine('Location'));
+        self::assertSame('/account?notice=admin-not-confirmed&form=admin-logins#admin-logins', $this->change($cookies, 'add:google', $code)->getHeaderLine('Location'));
+    }
+
+    public function testEmptyFieldsGetAClearAnswerAtTheFormAndCostNoAttempt(): void
+    {
+        $cookies = $this->adminSession();
+        $page = (string) $this->get('/account', $cookies)->getBody();
+        self::assertStringContainsString('<form class="confirm-form" id="admin-logins" method="post" action="/account/admin-logins" novalidate>', $page);
+        self::assertStringNotContainsString('autofocus', $page);
+
+        // More empty tries than the throttle allows failures: none of them counts.
+        for ($i = 0; $i < 6; ++$i) {
+            $empty = $this->post('/account/admin-logins', ['_csrf' => $this->csrf($cookies), 'password' => '', 'code' => '', 'action' => 'add:google'], $cookies);
+            self::assertSame('/account?notice=admin-confirm-missing&form=admin-logins#admin-logins', $empty->getHeaderLine('Location'));
+        }
+        $noCode = $this->post('/account/admin-logins', ['_csrf' => $this->csrf($cookies), 'password' => self::PASSWORD, 'action' => 'add:google'], $cookies);
+        self::assertSame('/account?notice=admin-confirm-missing&form=admin-logins#admin-logins', $noCode->getHeaderLine('Location'));
+        self::assertSame([], array_filter($noCode->getHeader('Set-Cookie'), static fn(string $h): bool => str_starts_with($h, self::FLOW . '=')));
+        self::assertStringStartsWith('https://accounts.google.com/', $this->change($cookies, 'add:google')->getHeaderLine('Location'));
+
+        $back = (string) $this->get('/account?notice=admin-confirm-missing&form=admin-logins', $cookies)->getBody();
+        $form = substr($back, (int) strpos($back, 'id="admin-logins"'));
+        $form = substr($form, 0, (int) strpos($form, '</form>'));
+        self::assertStringContainsString('<p class="notice notice-error" role="alert">Please enter your password and authenticator code first', $form);
+        self::assertStringContainsString('autocomplete="current-password" required autofocus>', $form);
+        self::assertSame(1, substr_count($back, 'Please enter your password and authenticator code first'), 'only at the form');
+        self::assertSame(1, substr_count($back, 'autofocus'));
+    }
+
+    public function testTheFormParameterIsOnlyHonouredForTheAdminForms(): void
+    {
+        $page = (string) $this->get('/account?notice=admin-confirm-missing&form=elsewhere', $this->adminSession())->getBody();
+
+        self::assertStringContainsString('<p class="notice" role="status">Please enter your password', $page);
+        self::assertStringNotContainsString('autofocus', $page);
     }
 
     public function testTheAdminAddsAGoogleLoginAndCanSignInWithIt(): void

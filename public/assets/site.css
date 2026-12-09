@@ -1568,6 +1568,11 @@ mark {
     border-top: 1px dashed var(--border);
 }
 
+/* Landed on after a failed confirmation (/account#admin-logins): a little air above. */
+.confirm-form:target {
+    scroll-margin-top: var(--space-4);
+}
+
 .panel > .confirm-form:first-of-type:nth-child(2) {
     margin-top: 0;
     padding-top: 0;

@@ -5,9 +5,10 @@
 
 {% block main %}
     {% import 'auth/_provider.html.twig' as button %}
+    {% import _self as confirm %}
     <main class="account">
         <h1>Your account</h1>
-        {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+        {% if notice and not confirm_form %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
 
         {% if welcome and linkable %}
             <section class="panel panel-welcome" aria-labelledby="join-heading">
@@ -74,11 +75,11 @@
                 </div>
             {% endif %}
             {% if is_admin and providers %}
-                <form class="confirm-form" method="post" action="/account/admin-logins">
+                {# novalidate: a phone may show the browser's "fill in this field" off-screen, so the tap looks dead. The server answers instead (StepUp). #}
+                <form class="confirm-form" id="admin-logins" method="post" action="/account/admin-logins" novalidate>
                     <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-                    <p>Changing how the admin signs in needs your password and authenticator code. Removing a login ends every other admin session.</p>
-                    <p class="field"><label>Password <input name="password" type="password" autocomplete="current-password" required></label></p>
-                    <p class="field"><label>Authenticator code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label></p>
+                    <p>To add or remove a login of the admin, first enter your password and authenticator code, then choose the login. Removing a login ends every other admin session.</p>
+                    {{ confirm.fields(confirm_form == 'admin-logins' ? notice : null) }}
                     {% set linked = identities|map(i => i.provider) %}
                     {% set addable = providers|filter(p => p.name not in linked) %}
                     {% if addable %}
@@ -118,12 +119,11 @@
         {% if is_admin %}
             <section class="panel">
                 <h2>Notifications</h2>
-                <form class="confirm-form" method="post" action="/account/admin-email">
+                <form class="confirm-form" id="admin-email" method="post" action="/account/admin-email" novalidate>
                     <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
                     <p>Comment alerts and security notices (a login or passkey added or removed) go to this address. It is never used to sign in or to reset anything. Leave it empty to use <code>ALERT_EMAIL</code> from the server’s settings instead. Comment alerts can be switched off under <a href="/admin/comments">Comments</a>.</p>
                     <p class="field"><label>Email <input name="email" type="email" value="{{ admin_email }}" maxlength="254" autocomplete="email"></label></p>
-                    <p class="field"><label>Password <input name="password" type="password" autocomplete="current-password" required></label></p>
-                    <p class="field"><label>Authenticator code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label></p>
+                    {{ confirm.fields(confirm_form == 'admin-email' ? notice : null) }}
                     <p class="actions"><button class="button-primary" type="submit">Save address</button></p>
                 </form>
             </section>
@@ -155,3 +155,11 @@
         {% endif %}
     </main>
 {% endblock %}
+
+{# The password and code that confirm an admin change. After a failed try the notice
+   shows here, and the cursor waits in the password field (the redirect lands on the form). #}
+{% macro fields(notice) %}
+    {% if notice %}<p class="notice notice-error" role="alert">{{ notice }}</p>{% endif %}
+    <p class="field"><label>Password <input name="password" type="password" autocomplete="current-password" required{% if notice %} autofocus{% endif %}></label></p>
+    <p class="field"><label>Authenticator code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label></p>
+{% endmacro %}
