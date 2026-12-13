@@ -301,8 +301,32 @@ final class ModerationFlowTest extends DbTestCase
         self::assertSame(['removed', 0], [$this->state($removed), $this->reports($removed)]);
         $this->moderate($admin, $kept, 'ban');
 
-        self::assertSame(['reported' => 2, 'removed' => 1, 'banned' => 1], $this->counted($author['id']));
+        self::assertSame(['reported' => 1, 'removed' => 1, 'banned' => 1], $this->counted($author['id']), 'the second report came while the first was open');
         self::assertSame([], $this->counted($admin['id']));
+    }
+
+    public function testOneReaderCountsOnceAgainstAnAuthorWhileTheirReportsAreOpen(): void
+    {
+        $admin = $this->admin();
+        $author = $this->reader('Author');
+        $other = $this->reader('Other');
+        $reader = $this->reader('Reader');
+        $comments = [$this->posted($author, 'One'), $this->posted($author, 'Two'), $this->posted($author, 'Three')];
+        $elsewhere = $this->posted($other, 'Elsewhere');
+
+        $this->report($reader, $comments[0]);
+        $this->report($reader, $comments[1]);
+        $this->report($reader, $elsewhere);
+        self::assertSame(['reported' => 1], $this->counted($author['id']));
+        self::assertSame(['reported' => 1], $this->counted($other['id']), 'another author counts on its own');
+        self::assertSame(2, $this->reports($comments[0]) + $this->reports($comments[1]), 'both reports reach the admin');
+
+        $this->moderate($admin, $comments[0], 'keep');
+        $this->moderate($admin, $comments[1], 'keep');
+        $this->report($reader, $comments[2]);
+        self::assertSame(['reported' => 2], $this->counted($author['id']), 'once dealt with, a new report counts again');
+        $this->report($this->reader('Second'), $comments[2]);
+        self::assertSame(['reported' => 3], $this->counted($author['id']));
     }
 
     public function testADeletedAccountTakesItsReportsAndCountsAlong(): void
@@ -368,5 +392,13 @@ final class ModerationFlowTest extends DbTestCase
         self::assertSame(0, $tester->execute(['--central-id' => self::CENTRAL_ID]));
         self::assertStringContainsString(self::CENTRAL_ID, $tester->getDisplay());
         self::assertSame(2, $tester->execute(['--days' => '91']));
+
+        $google = $this->service(Accounts::class)->findOrCreate(new ProviderIdentity('google', 'g-1', 'Bo'));
+        $moderation->record($google['id'], 'link-held');
+        self::assertSame(0, $tester->execute(['--json' => true]));
+        self::assertStringContainsString('"central_id": null', $tester->getDisplay());
+        self::assertSame(0, $tester->execute(['--json' => true, '--central-only' => true]));
+        self::assertStringNotContainsString('"central_id": null', $tester->getDisplay());
+        self::assertStringContainsString(self::CENTRAL_ID, $tester->getDisplay());
     }
 }

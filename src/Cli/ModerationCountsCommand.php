@@ -10,12 +10,13 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * What the filters, reports and the admin noticed per reader account, for the
- * network's automatic sign-up: link-held, word-held, word-rejected, reported, removed,
- * banned. Until the network settles how it reads them, this is the way to.
+ * network's automatic sign-up. A Roanoke job reads it every few minutes with --json,
+ * so the JSON shape below is an interface: add fields, never change or drop one.
  */
 #[AsCommand(name: 'moderation:counts', description: 'Show per-account counts of filter hits, reports, removals and bans')]
 final class ModerationCountsCommand extends Command
@@ -30,19 +31,58 @@ final class ModerationCountsCommand extends Command
         $this
             ->addOption('days', null, InputOption::VALUE_REQUIRED, 'Count the last this many days (at most ' . Moderation::KEEP_DAYS . ')', '30')
             ->addOption('central-id', null, InputOption::VALUE_REQUIRED, 'Only the account that signs in with this NETWORK XXIII ID (its sub)')
-            ->addOption('json', null, InputOption::VALUE_NONE, 'One JSON document, for scripts');
+            ->addOption('central-only', null, InputOption::VALUE_NONE, 'Leave out accounts without a NETWORK XXIII login')
+            ->addOption('json', null, InputOption::VALUE_NONE, 'One JSON document, for scripts')
+            ->setHelp(<<<'HELP'
+                Counts per reader account (never the admin) in the last --days days:
+
+                  link-held      comments with a link held because the account is younger than 7 days
+                  word-held      comments held by the word filter
+                  word-rejected  comments refused by the word filter
+                  reported       reports against the account's comments, counting only a reader's
+                                 first report against this author while their reports are still open
+                  removed        comments the admin removed
+                  banned         bans by the admin
+
+                Without --central-id, only accounts with something counted are listed. Events
+                are kept 90 days. With --json, stdout is exactly one document:
+
+                  {"days": 7,
+                   "accounts": [{"central_id": "<NETWORK XXIII sub>" or null,
+                                 "account": <Edict account ID>,
+                                 "created": "<account creation, ISO 8601 UTC>",
+                                 "counts": {"link-held": 0, "word-held": 0, "word-rejected": 0,
+                                            "reported": 0, "removed": 0, "banned": 0}}]}
+
+                Fields may be added, never changed or dropped. If the database can't be read,
+                the exit code is 1, a short message goes to stderr, and stdout stays empty:
+                use stdout only on exit code 0. Needs only the database and shared/.env.
+                HELP);
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $days = $input->getOption('days');
         if (!is_string($days) || !ctype_digit($days) || (int) $days < 1 || (int) $days > Moderation::KEEP_DAYS) {
-            $output->writeln('<error>--days must be a whole number from 1 to ' . Moderation::KEEP_DAYS . '.</error>');
+            $errors = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+            $errors->writeln('<error>--days must be a whole number from 1 to ' . Moderation::KEEP_DAYS . '.</error>');
 
             return self::INVALID;
         }
         $centralId = $input->getOption('central-id');
-        $accounts = $this->services->get(Moderation::class)->counts((int) $days, is_string($centralId) && $centralId !== '' ? $centralId : null);
+        try {
+            $accounts = $this->services->get(Moderation::class)->counts(
+                (int) $days,
+                is_string($centralId) && $centralId !== '' ? $centralId : null,
+                $input->getOption('central-only') === true,
+            );
+        } catch (\Throwable $e) {
+            // Nothing on stdout: a script must not take a failure for zero counts.
+            $errors = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+            $errors->writeln('moderation:counts: the database could not be read (' . $e::class . ')');
+
+            return self::FAILURE;
+        }
 
         if ($input->getOption('json') === true) {
             $output->writeln((string) json_encode(['days' => (int) $days, 'accounts' => array_map(static fn(array $a): array => [

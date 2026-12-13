@@ -86,6 +86,16 @@ final readonly class Moderation
                 return 'limit';
             }
 
+            $author = Row::int($comment, 'user_id');
+            // A reader's further reports against the same author, while one is still open,
+            // don't count again: one reader alone mustn't pile up the author's count.
+            $known = $this->pdo->prepare(
+                'SELECT EXISTS (SELECT 1 FROM comment_report r JOIN comment c ON c.id = r.comment_id WHERE r.user_id = ? AND c.user_id = ?) AS known',
+            );
+            $known->execute([$reporterId, $author]);
+            $knownRow = $known->fetch();
+            $newReporter = !(is_array($knownRow) && Row::bool($knownRow, 'known'));
+
             $insert = $this->pdo->prepare(
                 'INSERT INTO comment_report (comment_id, user_id, created_at) VALUES (?, ?, to_timestamp(?)) ON CONFLICT DO NOTHING',
             );
@@ -95,8 +105,9 @@ final readonly class Moderation
 
                 return 'already';
             }
-            $author = Row::int($comment, 'user_id');
-            $this->record($author, 'reported');
+            if ($newReporter) {
+                $this->record($author, 'reported');
+            }
             if (!Row::bool($comment, 'trusted') && $this->reportCount($commentId) >= self::REPORTS_TO_HOLD) {
                 $this->pdo->prepare("UPDATE comment SET state = 'held' WHERE id = ?")->execute([$commentId]);
             }
@@ -157,11 +168,12 @@ final readonly class Moderation
 
     /**
      * The counts of every account with anything counted in the last $days, or of the
-     * one account that signs in with this NETWORK XXIII ID.
+     * one account that signs in with this NETWORK XXIII ID. $centralOnly leaves out
+     * accounts without a NETWORK XXIII login.
      *
      * @return list<array{userId: int, name: string, created: int, centralId: string|null, counts: array<string, int>}>
      */
-    public function counts(int $days, ?string $centralId = null): array
+    public function counts(int $days, ?string $centralId = null, bool $centralOnly = false): array
     {
         $kinds = implode(', ', array_map(static fn(string $kind): string => "count(*) FILTER (WHERE e.kind = '$kind') AS \"$kind\"", self::KINDS));
         $stmt = $this->pdo->prepare(
@@ -170,11 +182,12 @@ final readonly class Moderation
              LEFT JOIN user_identity i ON i.user_id = u.id AND i.provider = 'networkxxiii'
              LEFT JOIN moderation_event e ON e.user_id = u.id AND e.created_at > to_timestamp(?)
              WHERE NOT u.is_admin AND u.deleted_at IS NULL AND (?::text IS NULL OR i.subject = ?::text)
+               AND (i.subject IS NOT NULL OR NOT ?::boolean)
              GROUP BY u.id, u.display_name, u.created_at, i.subject
              HAVING ?::text IS NOT NULL OR count(e.id) > 0
              ORDER BY count(e.id) DESC, u.id",
         );
-        $stmt->execute([$this->clock->now() - $days * 86400, $centralId, $centralId, $centralId]);
+        $stmt->execute([$this->clock->now() - $days * 86400, $centralId, $centralId, $centralOnly ? 'true' : 'false', $centralId]);
         $rows = [];
         foreach ($stmt->fetchAll() as $row) {
             if (is_array($row)) {

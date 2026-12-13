@@ -13,7 +13,9 @@ CREATE INDEX comment_report_by ON comment_report (user_id, created_at);
 
 -- What the filters, reports and the admin noticed about an account: a count for the
 -- network's automatic sign-up to pause on. Only the kind and the time; rows go after
--- 90 days, and with the account.
+-- 90 days, and with the account. 'reported' counts only a reader's first open report
+-- against this author, so one reader alone can't pile up the count; who reported
+-- isn't kept with it.
 CREATE TABLE moderation_event (
     id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id    bigint NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,

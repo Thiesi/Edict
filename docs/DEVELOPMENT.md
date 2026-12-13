@@ -75,7 +75,7 @@ Set `DATA_DIR` in `.env` to a folder outside the repo, and install libvips (`vip
 | `php bin/edict admin:email <address>` | Set the admin's notification address (`""` removes it; also on `/account`) |
 | `php bin/edict admin:disallow <google\|twitch\|networkxxiii> <id>` | Remove it again; ends all admin sessions |
 | `php bin/edict admin:identities` | List the allow-listed accounts |
-| `php bin/edict moderation:counts [--days=30] [--central-id=<sub>] [--json]` | Per reader account: links held, word-filter holds and refusals, reports received, removals, bans (kept 90 days) |
+| `php bin/edict moderation:counts [--days=30] [--central-id=<sub>] [--central-only] [--json]` | Per reader account: links held, word-filter holds and refusals, reports received, removals, bans (kept 90 days). A Roanoke job reads the JSON; its shape is in `--help` and only ever grows. Exit 1 with stderr only if the database can't be read |
 | `php bin/edict login:forget <provider> <id>` | The provider account was deleted there: remove its login, and delete the Edict account if it had no other (the admin account only loses the login). Safe to repeat. Roanoke calls it when a station account is deleted |
 | `php bin/edict content:restore <file>` | Restore a JSON export into an install without articles, pages or media. See `docs/BACKUP.md` |
 
