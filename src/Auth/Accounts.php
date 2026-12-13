@@ -82,8 +82,9 @@ final readonly class Accounts
         $name = mb_substr($name, 0, self::MAX_NAME_LENGTH);
 
         $created = $this->transaction(function () use ($identity, $name): ?int {
-            $insert = $this->pdo->prepare('INSERT INTO app_user (display_name) VALUES (?) RETURNING id');
-            $insert->execute([$name]);
+            // On the app's clock: how old an account is decides whether its links are held.
+            $insert = $this->pdo->prepare('INSERT INTO app_user (display_name, created_at) VALUES (?, to_timestamp(?)) RETURNING id');
+            $insert->execute([$name, $this->clock->now()]);
             $id = Row::int(['id' => $insert->fetchColumn()], 'id');
 
             if ($this->addIdentity($id, $identity->provider, $identity->subject)) {
@@ -207,6 +208,11 @@ final readonly class Accounts
             $this->pdo->prepare('UPDATE comment SET user_id = ? WHERE user_id = ?')->execute([$keep, $drop]);
             $this->pdo->prepare('DELETE FROM vote WHERE user_id = ? AND article_id IN (SELECT article_id FROM vote WHERE user_id = ?)')->execute([$drop, $keep]);
             $this->pdo->prepare('UPDATE vote SET user_id = ? WHERE user_id = ?')->execute([$keep, $drop]);
+            $this->pdo->prepare('DELETE FROM comment_report WHERE user_id = ? AND comment_id IN (SELECT comment_id FROM comment_report WHERE user_id = ?)')->execute([$drop, $keep]);
+            $this->pdo->prepare('UPDATE comment_report SET user_id = ? WHERE user_id = ?')->execute([$keep, $drop]);
+            // A reader can't report their own comment, now that it's theirs.
+            $this->pdo->prepare('DELETE FROM comment_report r USING comment c WHERE r.comment_id = c.id AND r.user_id = c.user_id')->execute();
+            $this->pdo->prepare('UPDATE moderation_event SET user_id = ? WHERE user_id = ?')->execute([$keep, $drop]);
             $this->erase($drop);
 
             return ['result' => 'combined', 'userId' => $keep];
@@ -416,6 +422,8 @@ final readonly class Accounts
         $this->pdo->prepare('DELETE FROM user_identity WHERE user_id = ?')->execute([$userId]);
         $this->pdo->prepare('DELETE FROM session WHERE user_id = ?')->execute([$userId]);
         $this->pdo->prepare('DELETE FROM vote WHERE user_id = ?')->execute([$userId]);
+        $this->pdo->prepare('DELETE FROM comment_report WHERE user_id = ?')->execute([$userId]);
+        $this->pdo->prepare('DELETE FROM moderation_event WHERE user_id = ?')->execute([$userId]);
         $this->pdo->prepare('UPDATE app_user SET display_name = ?, deleted_at = to_timestamp(?) WHERE id = ?')
             ->execute([self::DELETED_NAME, $this->clock->now(), $userId]);
     }

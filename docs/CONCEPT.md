@@ -114,6 +114,8 @@ Browser ──HTTPS──▶ Apache (macro vhost, TLS via acme.sh)
   - **Fully nested threads.** Any comment can be answered. Indentation is capped visually (about 5 levels on desktop, 3 on mobile); deeper replies continue at the cap, with an "↳ in reply to *name*" marker. Each subtree can be collapsed.
   - Moderation has two modes, switchable per site and per article. The default is ✅ *post immediately* (you remove what you don't like); the other is *hold for approval*. Word-filter hits are always held, and banned accounts can't post or vote.
   - Deleting a comment that has replies offers two choices: *remove only this one* (it shows as "[removed]" and the replies stay), or *remove the whole subtree*.
+  - **Against link spam from new accounts** (NETWORK XXIII accounts can be made without review): a comment with a link from an account younger than 7 days that isn't an approved author is held. Signed-in readers can *report* someone else's comment, at most 20 a day; it shows under "Reported by readers" in the queue, where the admin keeps or removes it, and 3 reports hold it until then (not for approved authors). The admin's comments can't be reported.
+  - **Counted per account** for the network's automatic sign-up to pause on: links held, word-filter holds and refusals, reports received (a reader's further reports against the same author count only once while one is open), removals and bans by the admin. Only the kind and time, kept 90 days, gone with the account. An Ops job on Roanoke reads them every 5 minutes with `bin/edict moderation:counts --days=1|7 --json` and merges them with ChitChat's for CUM and OpsDeck.
 - **Moderation powers (one click each, inline on the article page and in an admin queue):**
   - delete
   - edit

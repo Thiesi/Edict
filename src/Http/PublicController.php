@@ -179,6 +179,8 @@ final readonly class PublicController
                 // After a redirect: only a key comes through the address, never text.
                 'done' => match ($query['done'] ?? null) {
                     'comment-deleted' => $session !== null ? 'Your comment was deleted.' : null,
+                    'comment-reported' => $session !== null ? 'Thanks. The comment was reported, and the admin will look at it.' : null,
+                    'report-limit' => $session !== null ? 'That’s as many reports as one account can make in a day. Please try again tomorrow.' : null,
                     'account-deleted' => $isAdmin ? 'The account was deleted. Its comments stay, under “[deleted user]”.' : null,
                     default => null,
                 },

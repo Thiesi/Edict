@@ -12,6 +12,11 @@ final class CommentText
 {
     private const URL = '~\b(?:https?://|www\.)[^\s<>"\']+~iu';
 
+    public static function hasLink(string $text): bool
+    {
+        return preg_match(self::URL, $text) === 1;
+    }
+
     public static function html(string $text): string
     {
         $paragraphs = preg_split('~\n\s*\n~u', trim($text)) ?: [];

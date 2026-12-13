@@ -24,7 +24,13 @@ final readonly class Comments
     private const DAILY = 60;
     private const FOREVER = '9999-12-31 00:00:00+00';
 
-    public function __construct(private \PDO $pdo, private Clock $clock, private Settings $settings, private JobQueue $jobs) {}
+    public function __construct(
+        private \PDO $pdo,
+        private Clock $clock,
+        private Settings $settings,
+        private JobQueue $jobs,
+        private Moderation $moderation,
+    ) {}
 
     /**
      * Whether readers can comment on this article right now, and how.
@@ -113,8 +119,15 @@ final readonly class Comments
             $rules = $this->settings->commentRules();
             if ($rules->matches($body)) {
                 if ($rules->wordAction === 'reject') {
+                    $this->moderation->record($userId, 'word-rejected');
+
                     return 'Your comment contains words this site doesn’t accept.';
                 }
+                $this->moderation->record($userId, 'word-held');
+                $state = 'held';
+            } elseif (!$author['trusted'] && CommentText::hasLink($body) && $this->moderation->isNewAccount($userId)) {
+                // Link spam comes from fresh accounts: their links wait for the admin.
+                $this->moderation->record($userId, 'link-held');
                 $state = 'held';
             } elseif ($status === 'hold' && !$author['trusted']) {
                 $state = 'held';
@@ -160,14 +173,16 @@ final readonly class Comments
                     EXTRACT(EPOCH FROM c.created_at)::bigint AS created_at, c.edited_at IS NOT NULL AS edited,
                     coalesce(u.display_name, ?) AS author, coalesce(u.trusted, false) AS trusted,
                     coalesce(u.banned_until > to_timestamp(?), false) AS banned, u.deleted_at IS NOT NULL AS author_deleted,
-                    coalesce(root.pinned, false) AS root_pinned
+                    coalesce(root.pinned, false) AS root_pinned, coalesce(u.is_admin, false) AS author_admin,
+                    (SELECT count(*) FROM comment_report r WHERE r.comment_id = c.id) AS reports,
+                    EXISTS (SELECT 1 FROM comment_report r WHERE r.comment_id = c.id AND r.user_id = ?) AS reported_by_viewer
              FROM comment c
              LEFT JOIN app_user u ON u.id = c.user_id
              LEFT JOIN comment root ON root.id = split_part(c.path, '.', 1)::bigint
              WHERE c.article_id = ?
              ORDER BY root_pinned DESC, c.path",
         );
-        $stmt->execute(['[deleted user]', $this->clock->now(), $articleId]);
+        $stmt->execute(['[deleted user]', $this->clock->now(), $viewerId ?? 0, $articleId]);
 
         /** @var array<int, array<mixed>> $rows in thread order: a parent always before its replies */
         $rows = [];
@@ -225,6 +240,9 @@ final readonly class Comments
                 $parent !== null && isset($rows[$parent]) ? Row::str($rows[$parent], 'author') : null,
                 array_map($build, $children[$id] ?? []),
                 Row::bool($row, 'author_deleted'),
+                Row::bool($row, 'author_admin'),
+                $isAdmin ? Row::int($row, 'reports') : 0,
+                Row::bool($row, 'reported_by_viewer'),
             );
         };
 
@@ -263,10 +281,11 @@ final readonly class Comments
                  WHERE article_id = (SELECT article_id FROM comment WHERE id = ?)
                    AND (path = (SELECT path FROM comment WHERE id = ?) OR path LIKE (SELECT path FROM comment WHERE id = ?) || '.%')",
             )->execute([$id, $id, $id]);
-
-            return;
+        } else {
+            $this->pdo->prepare("UPDATE comment SET state = 'removed' WHERE id = ?")->execute([$id]);
         }
-        $this->pdo->prepare("UPDATE comment SET state = 'removed' WHERE id = ?")->execute([$id]);
+        // Dealt with: who reported a removed comment isn't kept.
+        $this->pdo->prepare("DELETE FROM comment_report r USING comment c WHERE r.comment_id = c.id AND c.state = 'removed'")->execute();
     }
 
     /**
@@ -287,6 +306,7 @@ final readonly class Comments
                 $this->pdo->prepare(
                     "UPDATE comment SET body = '', state = 'removed', user_id = NULL, pinned = false, edited_at = NULL WHERE id = ?",
                 )->execute([$id]);
+                $this->pdo->prepare('DELETE FROM comment_report WHERE comment_id = ?')->execute([$id]);
             } elseif (is_array($row)) {
                 $this->pdo->prepare('DELETE FROM comment WHERE id = ?')->execute([$id]);
                 $parent = Row::intOrNull($row, 'parent_id');
@@ -334,9 +354,13 @@ final readonly class Comments
         $this->pdo->prepare('UPDATE comment SET pinned = ? WHERE id = ?')->execute([$pinned ? 'true' : 'false', $id]);
     }
 
+    /**
+     * Shown, and any reports dismissed with it: the admin has looked.
+     */
     public function approve(int $id): void
     {
         $this->pdo->prepare("UPDATE comment SET state = 'visible' WHERE id = ? AND state = 'held'")->execute([$id]);
+        $this->moderation->dismissReports($id);
     }
 
     public function trust(int $userId, bool $trusted): void
@@ -363,14 +387,15 @@ final readonly class Comments
     /**
      * For the queue: what waits, newest first, and the latest of the rest.
      *
-     * @return list<array{id: int, body: string, state: string, createdAt: int, author: string, authorId: int|null, authorDeleted: bool, trusted: bool, slug: string, title: string}>
+     * @return list<array{id: int, body: string, state: string, createdAt: int, author: string, authorId: int|null, authorDeleted: bool, trusted: bool, slug: string, title: string, reports: int}>
      */
     public function queue(string $state, int $limit): array
     {
         $stmt = $this->pdo->prepare(
             "SELECT c.id, c.body, c.state, EXTRACT(EPOCH FROM c.created_at)::bigint AS created_at, c.user_id,
                     coalesce(u.display_name, '[deleted user]') AS author, coalesce(u.deleted_at IS NOT NULL, true) AS author_deleted,
-                    coalesce(u.trusted, false) AS trusted, a.slug, a.title
+                    coalesce(u.trusted, false) AS trusted, a.slug, a.title,
+                    (SELECT count(*) FROM comment_report r WHERE r.comment_id = c.id) AS reports
              FROM comment c JOIN article a ON a.id = c.article_id LEFT JOIN app_user u ON u.id = c.user_id
              WHERE c.state = ? ORDER BY c.created_at DESC, c.id DESC LIMIT ?",
         );
@@ -389,6 +414,7 @@ final readonly class Comments
                     'trusted' => Row::bool($row, 'trusted'),
                     'slug' => Row::str($row, 'slug'),
                     'title' => Row::str($row, 'title'),
+                    'reports' => Row::int($row, 'reports'),
                 ];
             }
         }
