@@ -5,7 +5,7 @@
         <label for="comment-body-{{ parent ?: 'new' }}">{{ parent ? 'Your reply' : 'Your comment' }}, as {{ session.displayName }}</label>
         <textarea id="comment-body-{{ parent ?: 'new' }}" name="body" rows="{{ parent ? 3 : 4 }}" maxlength="5000" required{% if comments.error and comments.reply == parent %} aria-invalid="true" aria-describedby="comment-error"{% endif %}>{{ comments.reply == parent ? comments.text : '' }}</textarea>
         {% if comments.error and comments.reply == parent %}<p class="comment-error" id="comment-error" role="alert">{{ comments.error }}</p>{% endif %}
-        <p class="comment-hint">Plain text. Links work. {% if comments.status == 'hold' %}Comments appear once approved.{% endif %}</p>
+        <p class="comment-hint">Plain text. Links work; from accounts younger than a week, they wait for approval. {% if comments.status == 'hold' %}Comments appear once approved.{% endif %}</p>
         <button class="button-primary" type="submit">{{ parent ? 'Reply' : 'Post comment' }}</button>
         {% if parent %}<a href="/{{ article.slug }}#comment-{{ parent }}">Cancel</a>{% endif %}
     </form>
@@ -32,6 +32,7 @@
                             {% if node.state == 'removed' %}<span class="comment-flag">removed</span>{% endif %}
                             {% if admin and node.trusted %}<span class="comment-flag">approved author</span>{% endif %}
                             {% if admin and node.banned %}<span class="comment-flag">banned</span>{% endif %}
+                            {% if admin and node.reports %}<span class="comment-flag">reported by {{ node.reports }} {{ node.reports == 1 ? 'reader' : 'readers' }}</span>{% endif %}
                         </header>
                         {% if admin and comments.edit == node.id %}
                             <form method="post" action="/admin/comments/{{ node.id }}/edit">
@@ -53,6 +54,16 @@
                                 <input type="hidden" name="{{ csrf_field }}" value="{{ session.csrfToken }}">
                                 <button type="submit">Delete<span class="visually-hidden"> your comment from {{ node.createdAt|article_date(article.lang) }}</span></button>
                             </form>
+                        {% endif %}
+                        {% if session and not admin and node.state == 'visible' and node.authorId and node.authorId != session.userId and not node.authorIsAdmin %}
+                            {% if node.reportedByViewer %}
+                                <span class="comment-flag">reported</span>
+                            {% else %}
+                                <form method="post" action="/account/comments/{{ node.id }}/report">
+                                    <input type="hidden" name="{{ csrf_field }}" value="{{ session.csrfToken }}">
+                                    <button type="submit">Report<span class="visually-hidden"> the comment by {{ node.author }}</span></button>
+                                </form>
+                            {% endif %}
                         {% endif %}
                         {% if admin %}
                             {{ self.action(node.id, 'approve', 'Approve', session, csrf_field, node.state == 'held') }}

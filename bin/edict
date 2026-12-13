@@ -14,6 +14,7 @@ use Edict\Cli\CacheWarmupCommand;
 use Edict\Cli\ContentRestoreCommand;
 use Edict\Cli\LoginForgetCommand;
 use Edict\Cli\MigrateCommand;
+use Edict\Cli\ModerationCountsCommand;
 use Edict\Cli\WorkerCommand;
 use Edict\Kernel;
 use Edict\Services;
@@ -37,5 +38,6 @@ $console->addCommands([
     $services->get(AdminIdentitiesCommand::class),
     $services->get(LoginForgetCommand::class),
     $services->get(ContentRestoreCommand::class),
+    $services->get(ModerationCountsCommand::class),
 ]);
 exit($console->run());

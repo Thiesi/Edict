@@ -20,13 +20,35 @@
     {% if account_deleted %}<p class="notice notice-ok" role="status">The account was deleted. Its comments stay, under “[deleted user]”.</p>{% endif %}
     {% if alert %}<p class="notice notice-error" role="alert">{{ alert }}</p>{% endif %}
 
+    <section class="panel" aria-labelledby="reported-heading">
+        <h2 id="reported-heading">Reported by readers ({{ reported|length }})</h2>
+        {% if reported %}
+            <p class="page-lede">Still shown. A comment that {{ reports_to_hold }} readers report waits under “Waiting for approval” instead.</p>
+            <ul class="queue">
+                {% for comment in reported %}
+                    <li>
+                        <p class="queue-meta"><strong>{{ comment.author }}</strong> on <a href="/{{ comment.slug }}#comment-{{ comment.id }}">{{ comment.title }}</a>, {{ comment.createdAt|date('Y-m-d H:i') }}, reported by {{ comment.reports }} {{ comment.reports == 1 ? 'reader' : 'readers' }}</p>
+                        <blockquote>{{ comment.body|comment_html }}</blockquote>
+                        <div class="actions">
+                            {{ self.action(comment.id, 'keep', 'Keep', csrf_field, csrf_token, 'button-primary') }}
+                            {{ self.action(comment.id, 'delete', 'Remove', csrf_field, csrf_token, 'button-danger') }}
+                            {% if comment.authorId %}{{ self.action(comment.id, 'ban', 'Ban author for 7 days', csrf_field, csrf_token) }}{% endif %}
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="page-lede">Nothing is reported.</p>
+        {% endif %}
+    </section>
+
     <section class="panel" aria-labelledby="held-heading">
         <h2 id="held-heading">Waiting for approval ({{ held|length }})</h2>
         {% if held %}
             <ul class="queue">
                 {% for comment in held %}
                     <li>
-                        <p class="queue-meta"><strong>{{ comment.author }}</strong> on <a href="/{{ comment.slug }}#comment-{{ comment.id }}">{{ comment.title }}</a>, {{ comment.createdAt|date('Y-m-d H:i') }}</p>
+                        <p class="queue-meta"><strong>{{ comment.author }}</strong> on <a href="/{{ comment.slug }}#comment-{{ comment.id }}">{{ comment.title }}</a>, {{ comment.createdAt|date('Y-m-d H:i') }}{% if comment.reports %}, reported by {{ comment.reports }} {{ comment.reports == 1 ? 'reader' : 'readers' }}{% endif %}</p>
                         <blockquote>{{ comment.body|comment_html }}</blockquote>
                         <div class="actions">
                             {{ self.action(comment.id, 'approve', 'Approve', csrf_field, csrf_token, 'button-primary') }}

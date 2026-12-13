@@ -60,6 +60,7 @@ return static function (App $app): void {
         $group->post('/logout-everywhere', [AccountController::class, 'logoutEverywhere']);
         $group->post('/delete', [AccountController::class, 'delete']);
         $group->post('/comments/{id:[0-9]+}/delete', [CommentController::class, 'deleteOwn']);
+        $group->post('/comments/{id:[0-9]+}/report', [CommentController::class, 'report']);
     })->add(RequireLogin::class);
 
     $app->get('/admin/login', [AdminAuthController::class, 'showLogin'])->add(SilentLogin::class);

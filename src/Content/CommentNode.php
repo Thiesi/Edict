@@ -28,5 +28,9 @@ final readonly class CommentNode
         public ?string $replyTo,
         public array $replies,
         public bool $authorDeleted = false,
+        public bool $authorIsAdmin = false,
+        /** How many readers reported it; only counted for the admin. */
+        public int $reports = 0,
+        public bool $reportedByViewer = false,
     ) {}
 }

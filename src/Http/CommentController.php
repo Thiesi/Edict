@@ -8,6 +8,7 @@ use Edict\Auth\Accounts;
 use Edict\Auth\Session;
 use Edict\Content\Articles;
 use Edict\Content\Comments;
+use Edict\Content\Moderation;
 use Edict\Http\Middleware\CsrfMiddleware;
 use Edict\Http\Middleware\SessionMiddleware;
 use Edict\Mail\Mailer;
@@ -35,6 +36,7 @@ final readonly class CommentController
         private Mailer $mailer,
         private Accounts $accounts,
         private SecurityNotice $security,
+        private Moderation $moderation,
     ) {}
 
     /**
@@ -85,8 +87,30 @@ final readonly class CommentController
     }
 
     /**
-     * delete, delete-thread, pin, unpin, approve, edit; and for the author: trust, untrust,
-     * ban, delete-account.
+     * A reader reports someone else's comment to the admin. Enough reports hold it until
+     * the admin looks (Moderation::report). Behind RequireLogin.
+     *
+     * @param array<string, string> $args
+     */
+    public function report(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $session = $request->getAttribute(SessionMiddleware::ATTRIBUTE);
+        $id = (int) ($args['id'] ?? 0);
+        $comment = $this->comments->find($id);
+        if (!$session instanceof Session || $comment === null || $session->isAdmin) {
+            throw new HttpNotFoundException($request);
+        }
+        $result = $this->moderation->report($id, $session->userId);
+        if ($result === 'not-found') {
+            throw new HttpNotFoundException($request);
+        }
+
+        return self::redirect($response, '/' . $comment['slug'] . '?done=' . ($result === 'limit' ? 'report-limit' : 'comment-reported') . '#comment-' . $id);
+    }
+
+    /**
+     * delete, delete-thread, pin, unpin, approve, keep (dismisses reports), edit; and for
+     * the author: trust, untrust, ban, delete-account.
      *
      * @param array<string, string> $args
      */
@@ -111,10 +135,14 @@ final readonly class CommentController
             'pin' => $this->comments->pin($id, true),
             'unpin' => $this->comments->pin($id, false),
             'approve' => $this->comments->approve($id),
+            'keep' => $this->moderation->dismissReports($id),
             'edit' => $this->comments->edit($id, is_string($form['body'] ?? null) ? $form['body'] : ''),
             'trust', 'untrust', 'ban' => $comment['userId'] === null ? null : $this->author($action, $comment['userId'], $form),
             default => throw new HttpNotFoundException($request),
         };
+        if (in_array($action, ['delete', 'delete-thread', 'ban'], true) && $comment['userId'] !== null) {
+            $this->moderation->record($comment['userId'], $action === 'ban' ? 'banned' : 'removed');
+        }
 
         $back = is_string($form['back'] ?? null) && $form['back'] === 'queue' ? '/admin/comments' : '/' . $comment['slug'] . $anchor;
         if (in_array($action, ['delete', 'delete-thread'], true) && $back !== '/admin/comments') {
@@ -174,6 +202,8 @@ final readonly class CommentController
         $session = $request->getAttribute(SessionMiddleware::ATTRIBUTE);
         $response->getBody()->write($this->twig->render('admin/comments.html.twig', [
             'held' => $this->comments->queue('held', 200),
+            'reported' => $this->moderation->reported(100),
+            'reports_to_hold' => Moderation::REPORTS_TO_HOLD,
             'recent' => $this->comments->queue('visible', 30),
             'banned' => $this->comments->banned(),
             'rules' => $form ?? [
