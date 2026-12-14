@@ -186,6 +186,12 @@ button,
     color: inherit;
 }
 
+/* The signed-in chip has the station's accent border, which frames it already. */
+.site-header .who::before,
+.site-header .who::after {
+    content: none;
+}
+
 /* The main action is already selected. */
 .button-primary,
 .like-button[aria-pressed='true'] {
