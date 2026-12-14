@@ -9,6 +9,7 @@
 {% block main %}
     <main>
         <h1 class="home-heading">Latest</h1>
+        {% if notice|default(null) %}<p class="notice notice-ok" role="status">{{ notice }}</p>{% endif %}
         {% include 'public/_lang_filter.html.twig' %}
         {% if articles %}
             <ul class="articles">

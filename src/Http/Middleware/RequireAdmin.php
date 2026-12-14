@@ -10,6 +10,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Slim\Exception\HttpForbiddenException;
 
 /**
  * Guards the admin area: visitors go to the login page, logged-in non-admins get
@@ -28,10 +29,8 @@ final readonly class RequireAdmin implements MiddlewareInterface
         }
 
         if (!$session->isAdmin) {
-            $response = $this->responses->createResponse(403);
-            $response->getBody()->write('Forbidden.');
-
-            return $response->withHeader('Content-Type', 'text/plain; charset=utf-8');
+            // The themed 403: the reader keeps the site's header and a way home.
+            throw new HttpForbiddenException($request);
         }
 
         return $handler->handle($request)->withHeader('Cache-Control', 'no-store');

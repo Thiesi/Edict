@@ -499,6 +499,79 @@ a.button-primary {
     transform: none;
 }
 
+/*
+ * Who is signed in, as on every station page: a person figure and the short name, in a
+ * button with the accent border. Narrow screens keep the figure; the name stays in the
+ * link's accessible name.
+ */
+/* Under .site-header, so a theme's own .button border doesn't win. */
+.site-header .who,
+.site-header .who:hover {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    border-color: var(--header-accent);
+    white-space: nowrap;
+}
+
+.who-icon {
+    display: inline-block;
+    position: relative;
+    width: 12px;
+    height: 12px;
+    margin-right: 7px;
+    flex: none;
+    vertical-align: -1px;
+}
+
+.who-icon::before,
+.who-icon::after {
+    content: '';
+    position: absolute;
+    background: currentColor;
+}
+
+.who-icon::before {
+    left: 3px;
+    top: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+.who-icon::after {
+    left: 0;
+    bottom: 0;
+    width: 12px;
+    height: 5px;
+    border-radius: 6px 6px 1px 1px;
+}
+
+.who-name {
+    max-width: 16ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+    .who-name {
+        display: none;
+    }
+
+    .who-icon {
+        margin-right: 0;
+    }
+}
+
+@media (forced-colors: active) {
+    .who-icon::before,
+    .who-icon::after {
+        forced-color-adjust: none;
+        background: ButtonText;
+    }
+}
+
 .site-footer {
     margin-top: 3rem;
     padding: 1.5rem var(--gutter) 2rem;

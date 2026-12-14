@@ -49,6 +49,7 @@ final readonly class AccountController
         $response->getBody()->write($this->twig->render('account/index.html.twig', [
             'notice' => Notices::fromRequest($request),
             'display_name' => $session->displayName,
+            'viewer_name' => $session->displayName,
             'is_admin' => $session->isAdmin,
             'max_name_length' => Accounts::MAX_NAME_LENGTH,
             'identities' => $identities,
@@ -142,7 +143,8 @@ final readonly class AccountController
 
         $this->accounts->delete($session->userId);
 
-        return self::redirect($this->silentLogin->set($this->lastProvider->clear($this->cookie->clear($response))), '/');
+        // To the home page, which says it is done: a next step, not a blank goodbye.
+        return self::redirect($this->silentLogin->set($this->lastProvider->clear($this->cookie->clear($response))), '/?notice=account-deleted');
     }
 
     private static function session(ServerRequestInterface $request): Session

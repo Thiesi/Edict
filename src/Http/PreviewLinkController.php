@@ -52,11 +52,13 @@ final readonly class PreviewLinkController
             throw new HttpNotFoundException($request);
         }
 
+        $session = $request->getAttribute(SessionMiddleware::ATTRIBUTE);
         $response->getBody()->write($this->twig->render('public/article.html.twig', [
             'article' => $article->asDraft(),
             'preview' => true,
             'shared_preview' => true,
-            'signed_in' => $request->getAttribute(SessionMiddleware::ATTRIBUTE) instanceof Session,
+            'signed_in' => $session instanceof Session,
+            'viewer_name' => $session instanceof Session ? $session->displayName : null,
         ]));
 
         // The link is the key: no search engine, no cache and no referrer may keep it.

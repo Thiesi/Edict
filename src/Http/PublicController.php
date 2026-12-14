@@ -41,6 +41,10 @@ final readonly class PublicController
             'has_more' => $this->articles->publicCount($lang) > self::HOME_ARTICLES,
             'lang_filter' => $lang,
             'base_path' => '/',
+            // After deleting an account. Only for the signed out: a crafted link can't tell
+            // a reader who is still signed in that their account is gone.
+            'notice' => ($request->getQueryParams()['notice'] ?? null) === 'account-deleted' && !$request->getAttribute(SessionMiddleware::ATTRIBUTE) instanceof Session
+                ? Notices::text('account-deleted') : null,
         ]);
     }
 
@@ -223,6 +227,7 @@ final readonly class PublicController
         $isAdmin = $session instanceof Session && $session->isAdmin;
         $response->getBody()->write($this->twig->render($template, $data + [
             'signed_in' => $signedIn,
+            'viewer_name' => $session instanceof Session ? $session->displayName : null,
             'is_admin' => $isAdmin,
             'csrf_field' => CsrfMiddleware::FIELD,
             'csrf_token' => $isAdmin ? $session->csrfToken : '',

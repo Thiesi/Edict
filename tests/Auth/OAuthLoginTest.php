@@ -670,4 +670,105 @@ final class OAuthLoginTest extends DbTestCase
         self::assertStringContainsString('href="/login"', (string) $this->get('/')->getBody());
         self::assertStringContainsString('href="/account"', (string) $this->get('/', $this->signIn())->getBody());
     }
+
+    public function testTheHeaderShowsWhoIsSignedIn(): void
+    {
+        $signedOut = (string) $this->get('/')->getBody();
+        self::assertStringContainsString('<a href="/login">Sign in</a>', $signedOut);
+        self::assertStringNotContainsString('class="button who"', $signedOut);
+
+        $cookies = $this->signIn();
+        foreach (['/', '/archive', '/account'] as $path) {
+            $body = (string) $this->get($path, $cookies)->getBody();
+            self::assertStringContainsString(
+                '<a class="button who" href="/account" title="Signed in as Ada Lovelace · your account" aria-label="Signed in as Ada Lovelace. Your account">'
+                . '<span class="who-icon" aria-hidden="true"></span><span class="who-name">Ada Lovelace</span></a>',
+                $body,
+                $path,
+            );
+            self::assertStringNotContainsString('href="/login"', $body, "$path: no sign-in link while signed in");
+        }
+    }
+
+    public function testTheChipEscapesTheName(): void
+    {
+        $cookies = $this->signIn();
+        $this->post('/account/name', ['_csrf' => $this->csrf($cookies), 'display_name' => '<b>Ada</b> "A"'], $cookies);
+
+        $body = (string) $this->get('/', $cookies)->getBody();
+        self::assertStringContainsString('<span class="who-name">&lt;b&gt;Ada&lt;/b&gt; &quot;A&quot;</span>', $body);
+        self::assertStringNotContainsString('<b>Ada</b>', $body);
+    }
+
+    public function testAReaderOnAnAdminPageGetsTheSitesOwnPage(): void
+    {
+        $response = $this->get('/admin/comments', $this->signIn(), ['Referer' => self::ORIGIN . '/an-article']);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'), 'it names the reader');
+        $body = (string) $response->getBody();
+        self::assertStringContainsString('<h1>Not allowed</h1>', $body);
+        self::assertStringContainsString('class="site-header"', $body, 'the site around it');
+        self::assertStringContainsString('<span class="who-name">Ada Lovelace</span>', $body, 'and who is signed in');
+        self::assertStringContainsString('<a class="button button-primary" href="/an-article">Back</a>', $body);
+        self::assertStringContainsString('href="/">To the home page</a>', $body);
+    }
+
+    public function testAStaleFormSaysHowToCarryOn(): void
+    {
+        $cookies = $this->signIn();
+        $response = $this->post('/account/name', ['_csrf' => 'from-an-old-session', 'display_name' => 'Ada'], $cookies, ['Referer' => self::ORIGIN . '/account']);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertStringContainsString('text/html', $response->getHeaderLine('Content-Type'));
+        $body = (string) $response->getBody();
+        self::assertStringContainsString('<h1>Please reload the form</h1>', $body);
+        self::assertStringContainsString('The form was open too long. Go back and reload.', $body);
+        self::assertStringContainsString('<a class="button button-primary" href="/account">Back</a>', $body);
+    }
+
+    public function testANotFoundPageKnowsTheReaderButNoCacheKeepsIt(): void
+    {
+        $response = $this->get('/no-such-article', $this->signIn());
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringContainsString('<span class="who-name">Ada Lovelace</span>', (string) $response->getBody());
+        self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
+        self::assertSame('', $this->get('/no-such-article')->getHeaderLine('Cache-Control'), 'signed out, nothing personal');
+    }
+
+    public function testTheBackLinkStaysOnThisSite(): void
+    {
+        $cookies = $this->signIn();
+        foreach (['https://evil.example/account', self::ORIGIN . '.evil.example/account', self::ORIGIN . '//evil.example', ''] as $referer) {
+            $body = (string) $this->post('/account/name', ['display_name' => 'Ada'], $cookies, ['Referer' => $referer])->getBody();
+            self::assertStringNotContainsString('>Back</a>', $body, $referer);
+        }
+        $body = (string) $this->get('/admin', $cookies, ['Referer' => self::ORIGIN . '/admin'])->getBody();
+        self::assertStringNotContainsString('>Back</a>', $body, 'not back to the same page');
+    }
+
+    public function testASignedOutFormLeadsBackToItsPageAfterSignIn(): void
+    {
+        $response = $this->post('/account/comments/1/report', [], [], ['Referer' => self::ORIGIN . '/an-article?lang=de']);
+        self::assertSame('/login?next=%2Fan-article%3Flang%3Dde', $response->getHeaderLine('Location'));
+
+        self::assertSame('/login', $this->post('/account/comments/1/report', [], [], ['Referer' => 'https://evil.example/x'])->getHeaderLine('Location'));
+        self::assertSame('/login', $this->get('/account')->getHeaderLine('Location'), 'the account page is where sign-in leads anyway');
+    }
+
+    public function testDeletingAnAccountEndsOnTheHomePageWithANotice(): void
+    {
+        $cookies = $this->signIn();
+        $response = $this->post('/account/delete', ['_csrf' => $this->csrf($cookies), 'confirm' => 'yes'], $cookies);
+        self::assertSame('/?notice=account-deleted', $response->getHeaderLine('Location'));
+
+        self::assertStringContainsString('Your account was deleted, and you are signed out.', (string) $this->get('/?notice=account-deleted')->getBody());
+        self::assertStringNotContainsString('Your account was deleted', (string) $this->get('/?notice=account-deleted', $this->signIn(subject: 'subject-2'))->getBody(), 'not to someone still signed in');
+    }
+
+    public function testTheAdminSignInPageLeadsBackToTheSite(): void
+    {
+        self::assertStringContainsString('<a href="/">Back to the site</a>', (string) $this->get('/admin/login')->getBody());
+    }
 }
