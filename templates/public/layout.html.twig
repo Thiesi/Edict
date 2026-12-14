@@ -82,7 +82,7 @@
                                 </form></li>
                             {% endfor %}
                         {% endif %}
-                        <li>{% if signed_in|default(false) %}<a href="/account">Your account</a>{% else %}<a href="/login">Sign in</a>{% endif %}</li>
+                        {% if not viewer_name|default(null) %}<li><a href="/login">Sign in</a></li>{% endif %}
                     </ul>
                 </nav>
                 <form class="site-search" role="search" method="get" action="/search">
@@ -90,6 +90,10 @@
                     <input id="site-search" type="search" name="q" value="{{ query|default('') }}" placeholder="Search" maxlength="200">
                     <button type="submit">Search</button>
                 </form>
+                {# Who is signed in, as every station page shows it: the figure and the short name. #}
+                {% if viewer_name|default(null) %}
+                    <a class="button who" href="/account" title="Signed in as {{ viewer_name }} · your account" aria-label="Signed in as {{ viewer_name }}. Your account"><span class="who-icon" aria-hidden="true"></span><span class="who-name">{{ viewer_name }}</span></a>
+                {% endif %}
             </div>
         </div>
     </header>

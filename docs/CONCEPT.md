@@ -24,7 +24,7 @@ Guiding principles:
 | ✅ URLs | `/slug` for articles and static pages in one namespace |
 | ✅ Language | English interface. Each article is marked `de` or `en` |
 | ✅ Comments | posted immediately, fully nested threads |
-| ✅ Reader login | Twitch and Google OAuth, plus the NETWORK XXIII central login as a third provider. Anonymous visitors can read only; commenting and voting need a login. A reader already signed in at the central login is signed in without a prompt: once per browser session, only when the central login's `nx_sso_hint` cookie is there, never for a new account (`SilentLogin`). The admin, with the central login allowed for them, gets an admin session the same way, on public pages and on `/admin/login` |
+| ✅ Reader login | Twitch and Google OAuth, plus the NETWORK XXIII central login as a third provider. Anonymous visitors can read only; commenting and voting need a login. A reader already signed in at the central login is signed in without a prompt: once per browser session, only when the central login's `nx_sso_hint` cookie is there, never for a new account (`SilentLogin`). The admin, with the central login allowed for them, gets an admin session the same way, on public pages and on `/admin/login`. Signed in, the header shows who, as every station page does: a person figure and the display name (never an address), linking to `/account` |
 | ✅ Admin login | allow-listed Twitch/Google accounts, or passkey, or password + TOTP (the fallback that works when a provider is down) |
 | ✅ Feed | Atom feed with full text, at launch |
 | ✅ Uploads | any file type is accepted; unknown types are always served as downloads |
@@ -216,6 +216,7 @@ The site's look is a theme, and you change it with one click in the admin area. 
 - **Readers** see the theme you chose. They can't pick their own.
 - **Fonts are self-hosted**, with nothing loaded from Google Fonts or other third parties. Embedding those can get a German site into legal trouble, and it would leak readers' IP addresses.
 - **Everything else follows the theme:** media players, comment threads, error pages and feed links are styled from the same tokens, so no theme leaves a page half-finished. The editor keeps its own neutral look.
+- **No dead ends.** Every page offers a next step. A refused request gets the themed error page, with Back when the visitor came from a page of this site; a stale form says to go back and reload. Sign-in returns to the page that needed it, and deleting an account ends on the home page with a notice.
 - **Deliberately not included:** uploading themes, a theme marketplace, a visual theme editor, or themes with their own PHP or templates. Those would be a plugin system, which §4.3 rules out. New themes arrive as code in a release.
 
 **Default themes at launch**, six that differ clearly from each other:

@@ -40,6 +40,7 @@ final class Notices
         'passkey-bad-name' => 'Please give the passkey a name of 1 to 64 characters.',
         'admin-moved' => 'The login was added. It belonged to a reader account until now; that account lost it, and was deleted if it had no other login.',
         'confirm-delete' => 'Please tick the box to confirm the deletion.',
+        'account-deleted' => 'Your account was deleted, and you are signed out. Your comments stay, under “[deleted user]”.',
     ];
 
     public static function fromRequest(ServerRequestInterface $request): ?string

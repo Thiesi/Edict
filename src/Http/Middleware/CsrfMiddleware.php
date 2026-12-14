@@ -6,7 +6,7 @@ namespace Edict\Http\Middleware;
 
 use Edict\Auth\Session;
 use Edict\Config;
-use Psr\Http\Message\ResponseFactoryInterface;
+use Edict\Http\FormExpiredException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -23,7 +23,7 @@ final readonly class CsrfMiddleware implements MiddlewareInterface
 {
     public const FIELD = '_csrf';
 
-    public function __construct(private Config $config, private ResponseFactoryInterface $responses) {}
+    public function __construct(private Config $config) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
@@ -32,10 +32,8 @@ final readonly class CsrfMiddleware implements MiddlewareInterface
         }
 
         if (!$this->originAllowed($request) || !$this->tokenValid($request)) {
-            $response = $this->responses->createResponse(403);
-            $response->getBody()->write('Forbidden: request failed the CSRF check.');
-
-            return $response->withHeader('Content-Type', 'text/plain; charset=utf-8');
+            // The themed 403, with a way back: a stale form is the usual cause.
+            throw new FormExpiredException($request);
         }
 
         return $handler->handle($request);

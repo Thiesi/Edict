@@ -13,6 +13,6 @@
             <input id="error-search" type="search" name="q" placeholder="Search instead" maxlength="200">
             <button type="submit">Search</button>
         </form>
-        <p class="error-links"><a class="button" href="/">To the home page</a> <a class="button" href="/archive">All articles</a></p>
+        <p class="error-links">{% if back|default(null) %}<a class="button button-primary" href="{{ back }}">Back</a> {% endif %}<a class="button" href="/">To the home page</a> <a class="button" href="/archive">All articles</a></p>
     </main>
 {% endblock %}

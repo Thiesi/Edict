@@ -369,6 +369,7 @@ final readonly class ArticleAdminController
             'article' => $article->asDraft($this->articles->readingMinutes($article->input()->body)),
             'preview' => true,
             'signed_in' => true,
+            'viewer_name' => self::viewerName($request),
         ])->withHeader('X-Robots-Tag', 'noindex');
     }
 
@@ -381,6 +382,13 @@ final readonly class ArticleAdminController
         $session = $request->getAttribute(SessionMiddleware::ATTRIBUTE);
 
         return self::json($response, ['csrf' => $session instanceof Session ? $session->csrfToken : '']);
+    }
+
+    private static function viewerName(ServerRequestInterface $request): ?string
+    {
+        $session = $request->getAttribute(SessionMiddleware::ATTRIBUTE);
+
+        return $session instanceof Session ? $session->displayName : null;
     }
 
     /**
