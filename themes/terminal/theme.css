@@ -358,6 +358,11 @@ video {
     filter: grayscale(0.35) contrast(1.05);
 }
 
+/* Opened on purpose: the picture as it is. */
+.lightbox-dialog img {
+    filter: none;
+}
+
 .lang-filter a:hover {
     border-color: transparent;
     background: var(--fg);
