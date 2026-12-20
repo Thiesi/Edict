@@ -344,7 +344,7 @@ final class RestoreFlowTest extends DbTestCase
 
         $result = $this->restore($before);
 
-        self::assertSame(4, $result->version);
+        self::assertSame(5, $result->version);
         self::assertSame(4, $result->articles);
         self::assertSame(1, $result->pages);
         self::assertSame(2, $result->tags, 'Sea and Light; Ideas is only in a draft, so not a tag yet');
