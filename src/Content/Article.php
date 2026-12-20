@@ -43,6 +43,14 @@ final readonly class Article
     }
 
     /**
+     * Whether the text has a code block, which needs the script that colours it.
+     */
+    public function hasCode(): bool
+    {
+        return str_contains($this->bodyJson, '"codeBlock"');
+    }
+
+    /**
      * What the editor shows: the draft, or the live version if nothing differs.
      */
     public function input(): ArticleInput

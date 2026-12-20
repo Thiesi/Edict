@@ -8,6 +8,7 @@ use Edict\Content\Article;
 use Edict\Content\ArticleDate;
 use Edict\Content\ArticleInput;
 use Edict\Content\Body;
+use Edict\Content\Markdown;
 use Edict\Content\Slugs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -374,6 +375,14 @@ final class ContentUnitTest extends TestCase
         self::assertSame('T', $input->title);
         self::assertEquals($input, ArticleInput::fromJson($input->toJson()));
         self::assertEquals(ArticleInput::fromArray([]), ArticleInput::fromJson('not json'));
+    }
+
+    public function testOnlyAnArticleWithACodeBlockLoadsTheScriptForIt(): void
+    {
+        $article = static fn(string $markdown): Article => new Article(1, 'article', 's', 'en', 'T', '', json_encode(Markdown::toBody($markdown), JSON_THROW_ON_ERROR), 'published', 1, 1, null, [], null, 1);
+
+        self::assertTrue($article("Text\n\n```js\nx\n```")->hasCode());
+        self::assertFalse($article('Only `inline` code, and the word "codeBlock".')->hasCode());
     }
 
     public function testReadingTimeSpeaksTheArticlesLanguage(): void

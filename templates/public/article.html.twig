@@ -56,5 +56,6 @@
     </main>
     <script src="/assets/lightbox.js" defer></script>
     <script src="/assets/player.js" defer></script>
+    {% if article.hasCode %}<script src="/assets/build/reader/code.js?v={{ asset_version }}" defer></script>{% endif %}
     {% if likes is defined and likes and session and not banned %}<script src="/assets/likes.js" defer></script>{% endif %}
 {% endblock %}

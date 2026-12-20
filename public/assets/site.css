@@ -55,6 +55,12 @@
     --ok: #1f7a4d;
     --danger: #b3261e;
 
+    /* Code colours. Mixed with the text colour, they read well on every theme's --surface. */
+    --code-keyword: #7e22ce;
+    --code-string: #0b6b2e;
+    --code-number: #9a3412;
+    --code-title: #1d4ed8;
+
     /* Motion is short and never needed to understand the page. */
     --motion-fast: 120ms;
     --motion: 180ms;
@@ -72,6 +78,10 @@
         --surface: #1e1e1e;
         --ok: #6fcf97;
         --danger: #ff8a80;
+        --code-keyword: #d8b4fe;
+        --code-string: #8fe3a5;
+        --code-number: #ffb870;
+        --code-title: #93c5fd;
         --logo-plate: #f4f2ec;
         --logo-plate-pad: 0.3rem 0.6rem;
     }
@@ -239,6 +249,58 @@ pre {
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* A code block as frontend/code/reader.js completes it: its language and a Copy button
+   above, and colours. Where a colour carries meaning, the words do too. */
+.code-block {
+    margin: var(--space-5) 0;
+}
+
+.code-block pre {
+    margin: 0;
+}
+
+.code-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+
+.code-copy {
+    margin-left: auto;
+    font-size: inherit;
+}
+
+:is(.hljs-comment, .hljs-quote, .hljs-meta) {
+    color: var(--muted);
+}
+
+:is(.hljs-comment, .hljs-quote, .hljs-emphasis) {
+    font-style: italic;
+}
+
+:is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-name, .hljs-doctag) {
+    color: color-mix(in srgb, var(--code-keyword) 80%, var(--fg));
+}
+
+:is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-symbol, .hljs-link) {
+    color: color-mix(in srgb, var(--code-string) 80%, var(--fg));
+}
+
+:is(.hljs-number, .hljs-deletion, .hljs-variable, .hljs-template-variable, .hljs-bullet) {
+    color: color-mix(in srgb, var(--code-number) 80%, var(--fg));
+}
+
+:is(.hljs-title, .hljs-section, .hljs-built_in, .hljs-attr, .hljs-attribute, .hljs-selector-class, .hljs-selector-id) {
+    color: color-mix(in srgb, var(--code-title) 80%, var(--fg));
+}
+
+:is(.hljs-section, .hljs-strong) {
+    font-weight: 700;
 }
 
 hr {
@@ -1743,6 +1805,10 @@ mark {
         --surface: #fff;
         --header-bg: #fff;
         --header-fg: #000;
+        --code-keyword: #000;
+        --code-string: #000;
+        --code-number: #000;
+        --code-title: #000;
     }
 
     html body {
@@ -1760,6 +1826,7 @@ mark {
 
     .skip-link,
     .admin-edit,
+    .code-copy,
     .site-search,
     .site-nav,
     .site-footer nav,
