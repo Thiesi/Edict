@@ -7,6 +7,7 @@ namespace Edict\Http;
 use Edict\Config;
 use Edict\Content\Article;
 use Edict\Content\Articles;
+use Edict\Content\Authors;
 use Edict\Content\BodyRenderer;
 use Edict\Site\Settings;
 use Psr\Http\Message\ResponseInterface;
@@ -32,6 +33,7 @@ final readonly class FeedController
         private BodyRenderer $renderer,
         private Settings $settings,
         private Config $config,
+        private Authors $authors,
     ) {}
 
     public function site(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -77,6 +79,9 @@ final readonly class FeedController
         }
         foreach ($this->articles->publicTagSlugs() as $tag) {
             $xml .= self::url($base . '/tag/' . $tag, null);
+        }
+        foreach ($this->authors->publicSlugs() as $author) {
+            $xml .= self::url($base . '/author/' . $author, null);
         }
         $response->getBody()->write($xml . "</urlset>\n");
 
@@ -131,6 +136,10 @@ final readonly class FeedController
                 . '<link rel="alternate" type="text/html" href="' . self::e($url) . '"/>' . "\n"
                 . '<published>' . gmdate(DATE_ATOM, $published) . "</published>\n"
                 . '<updated>' . gmdate(DATE_ATOM, $article->revisedAt ?? $published) . "</updated>\n";
+            if ($article->author !== null) {
+                // With the AI mark, so that every feed reader shows it. Other entries have the feed's author.
+                $xml .= '<author><name>' . self::e($article->author->label($article->lang)) . '</name><uri>' . self::e($base . '/author/' . $article->author->slug) . "</uri></author>\n";
+            }
             foreach ($article->tags as $tag) {
                 $xml .= '<category term="' . self::e($tag['slug']) . '" label="' . self::e($tag['name']) . '"/>' . "\n";
             }

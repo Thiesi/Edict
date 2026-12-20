@@ -28,12 +28,16 @@
     <main>
         <article lang="{{ article.lang }}">
             <h1>{{ article.title }}</h1>
-            {% if article.kind == 'article' and article.publishedAt %}
+            {# A preview has no date yet, but says whose it is. #}
+            {% if article.kind == 'article' and (article.publishedAt or article.author) %}
                 <p class="article-meta">
+                    {% if article.author %}{% include 'public/_byline.html.twig' with {link: article.isLive} %}{% if article.publishedAt %} · {% endif %}{% endif %}
+                    {% if article.publishedAt %}
                     <time datetime="{{ article.publishedAt|article_iso }}">{{ article.publishedAt|article_date(article.lang) }}</time>
                     · <span class="reading-time">{{ article.readingTime }}</span>
                     {% if article.revisedAt and article.revisedAt - article.publishedAt > 86400 %}
                         · <span class="updated">{{ article.lang == 'de' ? 'Aktualisiert am' : 'Updated on' }} <time datetime="{{ article.revisedAt|article_iso }}">{{ article.revisedAt|article_date(article.lang) }}</time></span>
+                    {% endif %}
                     {% endif %}
                 </p>
             {% endif %}
@@ -44,6 +48,7 @@
             {% if article.teaser %}<p class="teaser">{{ article.teaser }}</p>{% endif %}
             {{ article.bodyJson|body_html }}
         </article>
+        {% if article.author and article.author.bio %}<p class="author-note"><strong>{{ article.author.label(article.lang) }}:</strong> {{ article.author.bio }}</p>{% endif %}
         {% if article.kind == 'article' and article.tags %}
             <p class="tags"><span class="tags-label">Tags:</span>
                 {% for tag in article.tags %}<a href="/tag/{{ tag.slug }}">{{ tag.name }}</a>{% if not loop.last %}<span class="visually-hidden">, </span>{% endif %}{% endfor %}

@@ -12,6 +12,8 @@ use Edict\Auth\OAuth\Provider;
 use Edict\Auth\OAuth\ProviderIdentity;
 use Edict\Auth\OAuth\ProviderRegistry;
 use Edict\Auth\Session;
+use Edict\Content\Author;
+use Edict\Content\Authors;
 use Edict\Http\Middleware\CsrfMiddleware;
 use Edict\Http\Middleware\SessionMiddleware;
 use Edict\Mail\SecurityNotice;
@@ -44,6 +46,7 @@ final readonly class ApiTokenController
         private Accounts $accounts,
         private OAuthClient $client,
         private FlowCookie $flowCookie,
+        private Authors $authors,
     ) {}
 
     public function manage(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -60,10 +63,20 @@ final readonly class ApiTokenController
         $body = $request->getParsedBody();
         $name = ApiTokens::cleanName(AdminAuthController::credential($body, 'name'));
         $mayPublish = is_array($body) && ($body['may_publish'] ?? null) === 'yes';
+        $authorId = AdminAuthController::credential($body, 'author');
+        $author = preg_match('/^[1-9][0-9]{0,17}$/D', $authorId) === 1 ? $this->authors->find((int) $authorId) : null;
         // Checked first: this costs no attempt and no code.
-        if ($name === null) {
+        $error = match (true) {
+            $name === null => 'Please give the token a name of 1 to ' . ApiTokens::MAX_NAME_LENGTH . ' characters.',
+            // Never quietly the admin's instead.
+            $authorId !== '' && $author === null => 'That author no longer exists. Please choose another.',
+            default => null,
+        };
+        if ($name === null || $error !== null) {
             return $this->page($request, $response->withStatus(422), [
-                'error' => 'Please give the token a name of 1 to ' . ApiTokens::MAX_NAME_LENGTH . ' characters.',
+                'error' => $error,
+                'name' => $name ?? '',
+                'author_id' => $author?->id,
                 'may_publish' => $mayPublish,
             ]);
         }
@@ -71,7 +84,7 @@ final readonly class ApiTokenController
         $provider = $this->confirmingProvider($session);
         // A typed code means the password way, also when the Enter key pressed the first button.
         if ($provider !== null && AdminAuthController::credential($body, 'confirm') === $provider->name && AdminAuthController::credential($body, 'code') === '') {
-            $flow = $this->flowCookie->beginTokenConfirmation($provider->name, $session->userId, $name, $mayPublish);
+            $flow = $this->flowCookie->beginTokenConfirmation($provider->name, $session->userId, $name, $mayPublish, $author?->id);
 
             return $this->flowCookie->set($response, $flow)
                 ->withStatus(303)
@@ -83,12 +96,13 @@ final readonly class ApiTokenController
             return $this->page($request, $response->withStatus(422), [
                 'error' => $confirmed === 'admin-cli' ? 'This account has no password login.' : Notices::text($confirmed),
                 'name' => $name,
+                'author_id' => $author?->id,
                 'may_publish' => $mayPublish,
                 'password_open' => true,
             ]);
         }
 
-        return $this->createAndShow($request, $response, $session, $name, $mayPublish);
+        return $this->createAndShow($request, $response, $session, $name, $mayPublish, $author);
     }
 
     /**
@@ -110,17 +124,22 @@ final readonly class ApiTokenController
         if ($identity->signedInAt === null || $identity->signedInAt < $asked || $identity->strength !== self::STRONG) {
             return self::back($response, 'token-weak-sign-in');
         }
+        $author = $flow->tokenAuthorId === null ? null : $this->authors->find($flow->tokenAuthorId);
+        if ($flow->tokenAuthorId !== null && $author === null) {
+            return self::back($response, 'token-author-gone');
+        }
 
-        return $this->createAndShow($request, $response->withHeader('Cache-Control', 'no-store'), $session, $flow->tokenName, $flow->tokenMayPublish);
+        return $this->createAndShow($request, $response->withHeader('Cache-Control', 'no-store'), $session, $flow->tokenName, $flow->tokenMayPublish, $author);
     }
 
     /**
      * The token is on this page, and nowhere after it.
      */
-    private function createAndShow(ServerRequestInterface $request, ResponseInterface $response, Session $session, string $name, bool $mayPublish): ResponseInterface
+    private function createAndShow(ServerRequestInterface $request, ResponseInterface $response, Session $session, string $name, bool $mayPublish, ?Author $author): ResponseInterface
     {
-        $token = $this->tokens->create($session->userId, $name, $mayPublish);
-        $this->notices->record('An API token named "' . $name . '" was created, which may ' . ($mayPublish ? 'write and publish articles' : 'write drafts'));
+        $token = $this->tokens->create($session->userId, $name, $mayPublish, $author?->id);
+        $this->notices->record('An API token named "' . $name . '" was created, which may ' . ($mayPublish ? 'write and publish articles' : 'write drafts')
+            . ($author === null ? '' : ' as ' . $author->label()));
 
         return $this->page($request, $response, ['new_token' => $token, 'new_name' => $name]);
     }
@@ -167,6 +186,8 @@ final readonly class ApiTokenController
             'notice' => Notices::fromRequest($request),
             'error' => null,
             'name' => '',
+            'authors' => array_column($this->authors->all(), 'author'),
+            'author_id' => null,
             'may_publish' => false,
             'password_open' => false,
             'confirm_with' => $this->confirmingProvider($session),

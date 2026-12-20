@@ -11,7 +11,7 @@
     <header class="page-head">
         <h1>API tokens</h1>
     </header>
-    <p class="page-lede">A token lets a program write articles here. It reaches only the articles made through the API: not your own, no pages, no settings.</p>
+    <p class="page-lede">A token lets a program write articles here. It reaches only the articles made through the API, for its own author: not the ones you write here, no pages, no settings.</p>
     {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
 
     {% if new_token %}
@@ -34,7 +34,7 @@
         <ul class="key-list">
             {% for token in tokens %}
                 <li class="panel">
-                    <p class="key-line">{{ token.name }}: {{ token.may_publish ? 'may write and publish' : 'may write drafts only' }}. Created {{ token.created }}, {{ token.expired ? 'expired' : 'expires' }} {{ token.expires }}, {{ token.last_used ? 'last used ' ~ token.last_used : 'never used' }}.</p>
+                    <p class="key-line">{{ token.name }}{% if token.author %}, for {{ token.author }}{% endif %}: {{ token.may_publish ? 'may write and publish' : 'may write drafts only' }}. Created {{ token.created }}, {{ token.expired ? 'expired' : 'expires' }} {{ token.expires }}, {{ token.last_used ? 'last used ' ~ token.last_used : 'never used' }}.</p>
                     <div class="actions">
                         <form method="post" action="/admin/tokens/{{ token.id }}/revoke">
                             <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
@@ -55,6 +55,14 @@
         <form method="post" action="/admin/tokens" novalidate>
             <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
             <p class="field"><label>Name <input name="name" value="{{ name }}" maxlength="64" placeholder="e.g. Main-site session" required></label></p>
+            {% if authors %}
+                <p class="field"><label>Whose articles <select name="author">
+                    <option value="">Yours (no name shown)</option>
+                    {% for author in authors %}<option value="{{ author.id }}"{% if author.id == author_id %} selected{% endif %}>{{ author.label }}</option>{% endfor %}
+                </select></label></p>
+            {% else %}
+                <p>Its articles count as yours. To have them appear under another name, <a href="/admin/authors">add an author</a> first.</p>
+            {% endif %}
             <p><label class="check"><input type="checkbox" name="may_publish" value="yes"{% if may_publish %} checked{% endif %}> It may publish and unpublish. Without this it writes drafts, and you publish them in the editor.</label></p>
             {% if confirm_with %}
                 <p>To confirm, sign in to your {{ confirm_with.label }} account once more, with a passkey or authenticator code.</p>

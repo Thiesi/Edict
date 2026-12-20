@@ -227,6 +227,14 @@ final class ArticleApiTest extends DbTestCase
         }
     }
 
+    public function testItLeavesTheEditorsDefaultLanguageAlone(): void
+    {
+        $articles = $this->service(Articles::class);
+        self::data($this->api('POST', '', ['lang' => 'en'] + self::ARTICLE, $this->token()), 201);
+
+        self::assertSame('de', $articles->find($articles->createEmpty('article'))?->input()->lang);
+    }
+
     public function testADraftTokenCannotPublish(): void
     {
         $token = $this->token(mayPublish: false);

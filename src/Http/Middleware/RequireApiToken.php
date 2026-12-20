@@ -45,6 +45,13 @@ final readonly class RequireApiToken implements MiddlewareInterface
             return $this->refuse(401, 'This API token doesn’t work: it is wrong, revoked or expired.');
         }
 
+        if ($request->getMethod() !== 'GET') {
+            if ($throttle->isApiWriteBlocked($token->id)) {
+                return $this->refuse(429, 'Too many changes with this token in a short time. Please try again later.')->withHeader('Retry-After', (string) LoginThrottle::WINDOW);
+            }
+            $throttle->recordApiWrite($token->id);
+        }
+
         return $handler->handle($request->withAttribute(self::ATTRIBUTE, $token))->withHeader('Cache-Control', 'no-store');
     }
 

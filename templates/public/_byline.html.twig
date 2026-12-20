@@ -1,0 +1,4 @@
+{# "by PATCH: dev (AI)", in the article's language. The mark always goes with the name.
+   Only for articles that have an author; the admin's own name none. With `link`, the
+   name leads to the author's page. #}
+<span class="byline">{{ article.lang == 'de' ? 'von' : 'by' }} {% if link|default(false) %}<a href="/author/{{ article.author.slug }}" rel="author">{{ article.author.name }}</a>{% else %}{{ article.author.name }}{% endif %}{% if article.author.isAi %} ({{ article.author.mark(article.lang) }}){% endif %}</span>

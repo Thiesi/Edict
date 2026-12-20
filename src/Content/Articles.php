@@ -30,6 +30,8 @@ final readonly class Articles
         EXTRACT(EPOCH FROM a.updated_at)::bigint AS updated_at,
         EXTRACT(EPOCH FROM a.deleted_at)::bigint AS deleted_at,
         EXTRACT(EPOCH FROM a.revised_at)::bigint AS revised_at, a.reading_minutes,
+        (SELECT json_build_object('id', w.id, 'slug', w.slug, 'name', w.name, 'bio', w.bio, 'is_ai', w.is_ai)::text
+         FROM author w WHERE w.id = a.author_id) AS author,
         (SELECT coalesce(json_agg(json_build_object('slug', t.slug, 'name', t.name) ORDER BY t.name), '[]')::text
          FROM article_tag at JOIN tag t ON t.id = at.tag_id WHERE at.article_id = a.id) AS tags";
 
@@ -244,6 +246,7 @@ final readonly class Articles
                 'in_trash' => $article->deletedAt !== null,
                 'deleted_at' => $article->deletedAt === null ? null : gmdate(DATE_ATOM, $article->deletedAt),
                 'comments_mode' => Row::str($row, 'comments_mode'),
+                'author' => $article->author?->slug,
                 'old_slugs' => is_array($oldSlugs) ? array_values(array_filter($oldSlugs, is_string(...))) : [],
                 'draft' => $article->draftJson === null ? null : json_decode($article->draftJson, true),
             ];
@@ -537,6 +540,27 @@ final readonly class Articles
         return $this->all($stmt);
     }
 
+    public function publicCountByAuthor(int $authorId): int
+    {
+        $stmt = $this->pdo->prepare('SELECT count(*) FROM article a WHERE a.author_id = ? AND ' . self::LISTED . self::PUBLIC_WHERE);
+        $stmt->execute([$authorId, $this->clock->now()]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @return list<Article>
+     */
+    public function publicListByAuthor(int $authorId, int $limit, int $offset): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT ' . self::COLUMNS . ' FROM article a WHERE a.author_id = ? AND ' . self::LISTED . self::PUBLIC_WHERE . ' ORDER BY a.published_at DESC, a.id DESC LIMIT ? OFFSET ?',
+        );
+        $stmt->execute([$authorId, $this->clock->now(), $limit, $offset]);
+
+        return $this->all($stmt);
+    }
+
     /**
      * Every public article and page, for the sitemap.
      *
@@ -643,9 +667,13 @@ final readonly class Articles
         return $this->all($stmt);
     }
 
+    /**
+     * The language the admin last started something in. What a program writes through the
+     * API says nothing about that.
+     */
     public function lastLanguage(): string
     {
-        $stmt = $this->pdo->query('SELECT lang FROM article ORDER BY created_at DESC, id DESC LIMIT 1');
+        $stmt = $this->pdo->query('SELECT lang FROM article WHERE NOT via_api ORDER BY created_at DESC, id DESC LIMIT 1');
         $lang = $stmt === false ? false : $stmt->fetchColumn();
 
         return is_string($lang) ? $lang : 'de';
@@ -698,29 +726,32 @@ final readonly class Articles
      * A draft written through the API. Its address is taken at once, so sending the same
      * article twice is noticed instead of making two.
      *
+     * @param int|null $authorId whose article it is; null for the admin's
+     *
      * @throws SlugTaken
      */
-    public function createViaApi(ArticleInput $input, string $writer): int
+    public function createViaApi(ArticleInput $input, string $writer, ?int $authorId): int
     {
-        return $this->transaction(function () use ($input, $writer): int {
+        return $this->transaction(function () use ($input, $writer, $authorId): int {
             $now = $this->clock->now();
             $stmt = $this->pdo->prepare(
-                "INSERT INTO article (kind, slug, lang, title, body_json, draft, draft_writer, via_api, created_at, updated_at)
-                 VALUES ('article', ?, ?, ?, ?, ?, ?, true, to_timestamp(?), to_timestamp(?)) RETURNING id",
+                "INSERT INTO article (kind, slug, lang, title, body_json, draft, draft_writer, via_api, author_id, created_at, updated_at)
+                 VALUES ('article', ?, ?, ?, ?, ?, ?, true, ?, to_timestamp(?), to_timestamp(?)) RETURNING id",
             );
-            $stmt->execute([$this->slugFor($input, null), $input->lang, $input->title, Body::EMPTY, $input->toJson(), $writer, $now, $now]);
+            $stmt->execute([$this->slugFor($input, null), $input->lang, $input->title, Body::EMPTY, $input->toJson(), $writer, $authorId, $now, $now]);
 
             return Row::int(['id' => $stmt->fetchColumn()], 'id');
         });
     }
 
     /**
-     * An article the API may see: one it created. Everything else isn't there for it.
+     * An article a token may see: one the API created, for the token's author (null: the
+     * admin). Everything else isn't there for it.
      */
-    public function findViaApi(int $id): ?Article
+    public function findViaApi(int $id, ?int $authorId): ?Article
     {
-        $stmt = $this->pdo->prepare('SELECT ' . self::COLUMNS . " FROM article a WHERE a.id = ? AND a.via_api AND a.kind = 'article'");
-        $stmt->execute([$id]);
+        $stmt = $this->pdo->prepare('SELECT ' . self::COLUMNS . " FROM article a WHERE a.id = ? AND a.via_api AND a.kind = 'article' AND a.author_id IS NOT DISTINCT FROM ?::bigint");
+        $stmt->execute([$id, $authorId]);
 
         return $this->one($stmt);
     }
@@ -728,12 +759,13 @@ final readonly class Articles
     /**
      * @return list<Article> the newest first, without the trash
      */
-    public function listViaApi(int $limit): array
+    public function listViaApi(int $limit, ?int $authorId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT ' . self::COLUMNS . " FROM article a WHERE a.via_api AND a.kind = 'article' AND a.deleted_at IS NULL ORDER BY a.id DESC LIMIT ?",
+            'SELECT ' . self::COLUMNS . " FROM article a WHERE a.via_api AND a.kind = 'article' AND a.deleted_at IS NULL
+                 AND a.author_id IS NOT DISTINCT FROM ?::bigint ORDER BY a.id DESC LIMIT ?",
         );
-        $stmt->execute([$limit]);
+        $stmt->execute([$authorId, $limit]);
 
         return $this->all($stmt);
     }
@@ -747,12 +779,13 @@ final readonly class Articles
     }
 
     /**
-     * The article of the API's own that has this address, or whose draft asks for it.
+     * The article within a token's reach that has this address, or whose draft asks for it.
      */
-    public function idViaApiBySlug(string $slug): ?int
+    public function idViaApiBySlug(string $slug, ?int $authorId): ?int
     {
-        $stmt = $this->pdo->prepare("SELECT id FROM article WHERE (slug = ? OR draft->>'slug' = ?) AND via_api AND kind = 'article' ORDER BY id LIMIT 1");
-        $stmt->execute([$slug, $slug]);
+        $stmt = $this->pdo->prepare("SELECT id FROM article WHERE (slug = ? OR draft->>'slug' = ?) AND via_api AND kind = 'article'
+                                      AND author_id IS NOT DISTINCT FROM ?::bigint ORDER BY id LIMIT 1");
+        $stmt->execute([$slug, $slug, $authorId]);
         $id = $stmt->fetchColumn();
 
         return $id === false ? null : Row::int(['id' => $id], 'id');
@@ -939,6 +972,7 @@ final readonly class Articles
             }
         }
 
+        $author = is_string($row['author'] ?? null) ? json_decode($row['author'], true) : null;
         $draft = $row['draft'] ?? null;
         $status = Row::str($row, 'status');
         $publishedAt = Row::intOrNull($row, 'published_at');
@@ -963,6 +997,7 @@ final readonly class Articles
             Row::intOrNull($row, 'revised_at'),
             $status === 'published' && $publishedAt !== null && $publishedAt > $this->clock->now(),
             Row::int($row, 'reading_minutes'),
+            is_array($author) ? Authors::hydrate($author) : null,
         );
     }
 

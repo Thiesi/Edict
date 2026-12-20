@@ -24,7 +24,7 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * Writing articles from outside (docs/API.md). All routes sit behind RequireApiToken.
  *
- * It reaches only the articles it created, and it writes drafts; what readers see
+ * A token reaches only the articles the API created for the token's author, and it writes drafts; what readers see
  * changes only by publishing, which a token may or may not do. Text the admin changed in
  * the editor is never overwritten unseen: such a write must name the version it read.
  */
@@ -41,7 +41,7 @@ final readonly class ArticleApiController
 
     public function index(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        return self::json($response, ['articles' => array_map($this->summary(...), $this->articles->listViaApi(self::LIST_LIMIT))]);
+        return self::json($response, ['articles' => array_map($this->summary(...), $this->articles->listViaApi(self::LIST_LIMIT, self::token($request)->authorId))]);
     }
 
     /**
@@ -49,7 +49,7 @@ final readonly class ArticleApiController
      */
     public function show(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
-        $article = $this->find($args);
+        $article = $this->find($request, $args);
 
         return $article === null ? self::notFound($response) : $this->article($response, $article);
     }
@@ -83,7 +83,8 @@ final readonly class ArticleApiController
             return self::invalid($response, $errors);
         }
 
-        $existing = $this->articles->idViaApiBySlug($input->slug);
+        $token = self::token($request);
+        $existing = $this->articles->idViaApiBySlug($input->slug, $token->authorId);
         if ($existing !== null) {
             return self::json($response->withStatus(409), [
                 'error' => 'There is already an article with the address “' . $input->slug . '”. Update that one, or send another slug.',
@@ -91,11 +92,11 @@ final readonly class ArticleApiController
             ]);
         }
         try {
-            $id = $this->articles->createViaApi($input, self::token($request)->writer());
+            $id = $this->articles->createViaApi($input, $token->writer(), $token->authorId);
         } catch (SlugTaken) {
             return self::json($response->withStatus(409), ['error' => 'The address “' . $input->slug . '” is already in use. Please send another slug.']);
         }
-        $article = $this->articles->findViaApi($id) ?? throw new \LogicException('The new article is gone');
+        $article = $this->articles->findViaApi($id, $token->authorId) ?? throw new \LogicException('The new article is gone');
 
         return $this->article($response->withStatus(201), $article, $this->previewLink($id));
     }
@@ -107,7 +108,7 @@ final readonly class ArticleApiController
      */
     public function update(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
-        $article = $this->find($args);
+        $article = $this->find($request, $args);
         if ($article === null) {
             return self::notFound($response);
         }
@@ -147,7 +148,7 @@ final readonly class ArticleApiController
             return self::conflict($response);
         }
 
-        return $this->article($response, $this->find($args) ?? $article);
+        return $this->article($response, $this->find($request, $args) ?? $article);
     }
 
     /**
@@ -157,7 +158,7 @@ final readonly class ArticleApiController
      */
     public function preview(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
-        $article = $this->find($args);
+        $article = $this->find($request, $args);
 
         return match (true) {
             $article === null => self::notFound($response),
@@ -176,7 +177,7 @@ final readonly class ArticleApiController
         if (!self::token($request)->mayPublish) {
             return self::mayNotPublish($response);
         }
-        $article = $this->find($args);
+        $article = $this->find($request, $args);
         if ($article === null) {
             return self::notFound($response);
         }
@@ -219,7 +220,7 @@ final readonly class ArticleApiController
             return self::conflict($response);
         }
 
-        return $this->article($response, $this->find($args) ?? $article);
+        return $this->article($response, $this->find($request, $args) ?? $article);
     }
 
     /**
@@ -230,7 +231,7 @@ final readonly class ArticleApiController
         if (!self::token($request)->mayPublish) {
             return self::mayNotPublish($response);
         }
-        $article = $this->find($args);
+        $article = $this->find($request, $args);
         if ($article === null) {
             return self::notFound($response);
         }
@@ -239,15 +240,15 @@ final readonly class ArticleApiController
         }
         $this->articles->unpublish($article->id);
 
-        return $this->article($response, $this->find($args) ?? $article);
+        return $this->article($response, $this->find($request, $args) ?? $article);
     }
 
     /**
      * @param array<string, string> $args
      */
-    private function find(array $args): ?Article
+    private function find(ServerRequestInterface $request, array $args): ?Article
     {
-        return $this->articles->findViaApi((int) ($args['id'] ?? 0));
+        return $this->articles->findViaApi((int) ($args['id'] ?? 0), self::token($request)->authorId);
     }
 
     /**
@@ -375,6 +376,7 @@ final readonly class ArticleApiController
             'lang' => $input->lang,
             'teaser' => $input->teaser,
             'tags' => array_column($input->tagList(), 'name'),
+            'author' => $article->author === null ? null : ['name' => $article->author->name, 'slug' => $article->author->slug, 'ai' => $article->author->isAi],
             'url' => $article->isLive() && $article->deletedAt === null ? $this->config->appUrl . '/' . $article->slug : null,
             'edit_url' => $this->config->appUrl . '/admin/articles/' . $article->id,
             'published_at' => $article->publishedAt === null ? null : ArticleDate::iso($article->publishedAt),
@@ -391,7 +393,7 @@ final readonly class ArticleApiController
 
     private static function notFound(ResponseInterface $response): ResponseInterface
     {
-        return self::json($response->withStatus(404), ['error' => 'There is no such article among those made through the API.']);
+        return self::json($response->withStatus(404), ['error' => 'There is no such article among those this token can reach.']);
     }
 
     private static function malformed(ResponseInterface $response): ResponseInterface

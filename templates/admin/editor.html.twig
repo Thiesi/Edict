@@ -110,6 +110,7 @@
 
         <details class="editor-details" id="details">
             <summary>Details</summary>
+            {% if article.author %}<p>Readers see <strong>{{ article.author.label }}</strong> as the author.</p>{% endif %}
             <p id="details-start">
                 <label for="slug">Address</label>
                 <input id="slug" value="{{ input.slug }}" maxlength="120" placeholder="{{ article.publishedAt ? article.slug : 'Derived from the title' }}" aria-describedby="slug-help" autocomplete="off">

@@ -13,6 +13,8 @@ final readonly class ApiToken
         public int $id,
         public string $name,
         public bool $mayPublish,
+        // Whose articles it writes and reaches; null for the admin's.
+        public ?int $authorId = null,
     ) {}
 
     /**
