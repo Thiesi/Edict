@@ -16,11 +16,12 @@ namespace Edict\Content;
 final class Body
 {
     public const EMPTY = '{"type":"doc","content":[]}';
+    /** Captions, descriptions and a quote's source. */
+    public const MAX_SHORT_TEXT = 500;
 
     private const MAX_DEPTH = 100;
     private const MAX_GALLERY_ITEMS = 100;
-    private const MAX_MEDIA_TEXT = 500;
-    private const WRAPPERS = ['paragraph', 'bulletList', 'listItem', 'blockquote', 'table', 'tableRow'];
+    private const WRAPPERS = ['paragraph', 'bulletList', 'listItem', 'table', 'tableRow'];
     private const INLINE = ['text', 'hardBreak'];
     private const BLOCKS = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'codeBlock', 'horizontalRule', 'table', 'image', 'gallery', 'player', 'file'];
 
@@ -236,6 +237,7 @@ final class Body
                 ? ['type' => 'heading', 'attrs' => ['level' => $attrs['level']]]
                 : ['type' => 'paragraph'],
             $type === 'orderedList' => self::withStart($attrs),
+            $type === 'blockquote' => self::withSource($attrs),
             $type === 'codeBlock' => self::withLanguage($attrs),
             $type === 'tableCell', $type === 'tableHeader' => self::withSpans($type, $attrs),
             default => null,
@@ -334,7 +336,7 @@ final class Body
 
     private static function shortText(mixed $value): string
     {
-        return is_string($value) ? mb_substr(str_replace("\0", '', $value), 0, self::MAX_MEDIA_TEXT) : '';
+        return is_string($value) ? mb_substr(str_replace("\0", '', $value), 0, self::MAX_SHORT_TEXT) : '';
     }
 
     /**
@@ -349,6 +351,20 @@ final class Body
         return is_int($start) && $start !== 1 && $start >= 0 && $start <= 1_000_000
             ? ['type' => 'orderedList', 'attrs' => ['start' => $start]]
             : ['type' => 'orderedList'];
+    }
+
+    /**
+     * Who said it or where it is from. The dash before it belongs to the page, not to the text.
+     *
+     * @param array<mixed> $attrs
+     *
+     * @return array<string, mixed>
+     */
+    private static function withSource(array $attrs): array
+    {
+        $source = trim(preg_replace('/^[\s—–―-]+/u', '', self::shortText($attrs['source'] ?? null)) ?? '');
+
+        return $source === '' ? ['type' => 'blockquote'] : ['type' => 'blockquote', 'attrs' => ['source' => $source]];
     }
 
     /**
@@ -432,7 +448,7 @@ final class Body
             'bulletList' => "<ul>\n$inner</ul>\n",
             'orderedList' => isset($attrs['start']) ? '<ol start="' . self::int($attrs['start']) . "\">\n$inner</ol>\n" : "<ol>\n$inner</ol>\n",
             'listItem' => "<li>$inner</li>\n",
-            'blockquote' => "<blockquote>\n$inner</blockquote>\n",
+            'blockquote' => self::quote($attrs, $inner),
             'codeBlock' => self::codeBlock($attrs, $inner),
             'table' => "<table><tbody>\n$inner</tbody></table>\n",
             'tableRow' => "<tr>$inner</tr>\n",
@@ -450,6 +466,17 @@ final class Body
         $tag = 'h' . self::int($attrs['level'] ?? 2);
 
         return "<$tag>$inner</$tag>\n";
+    }
+
+    /**
+     * @param array<string, mixed> $attrs
+     */
+    private static function quote(array $attrs, string $inner): string
+    {
+        $source = $attrs['source'] ?? null;
+        $caption = is_string($source) ? '<figcaption>' . self::escape($source) . "</figcaption>\n" : '';
+
+        return "<figure class=\"quote\">\n<blockquote>\n$inner</blockquote>\n$caption</figure>\n";
     }
 
     /**

@@ -96,7 +96,7 @@ Browser ──HTTPS──▶ Apache (macro vhost, TLS via acme.sh)
 **WYSIWYG editor**
 - Built on **TipTap/ProseMirror**. Its output is structured JSON, not soup HTML. We store the JSON as the source of truth and render HTML on the server through an allow-list. Malformed or malicious markup cannot get in, and the editor can be swapped later.
 - The editor fills the browser window, with nothing else on the page. A toolbar appears on text selection, plus `/` commands to insert blocks.
-- Blocks: headings, paragraphs, bold/italic/strike/code, links, quotes, lists, horizontal rule, code blocks with syntax highlighting, tables, image, gallery, audio, video, file attachment, embed (nice-to-have).
+- Blocks: headings, paragraphs, bold/italic/strike/code, links, quotes (with an optional source), lists, horizontal rule, code blocks with syntax highlighting, tables, image, gallery, audio, video, file attachment, embed (nice-to-have).
 - Markdown shortcuts (`##`, `**`, `>`, `-`) work while typing.
 - **Attachments:**
   - Drag and drop or paste files anywhere in the editor. Each file uploads in the background with a progress bar and appears as the matching block.

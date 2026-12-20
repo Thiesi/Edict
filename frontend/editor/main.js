@@ -14,6 +14,7 @@ import StarterKit from '@tiptap/starter-kit';
 
 import { insertCode, WrittenCode } from './code.js';
 import { aboutFile, documentIcon, MediaFile, MediaGallery, MediaImage, MediaPlayer, preview, whenReady } from './media.js';
+import { insertQuote, Quote } from './quote.js';
 import { SlashCommands } from './slash.js';
 import { Uploader } from './uploads.js';
 
@@ -57,12 +58,14 @@ const editor = new Editor({
         StarterKit.configure({
             heading: { levels: [2, 3, 4] },
             underline: false,
+            blockquote: false,
             codeBlock: false,
             link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener', target: null } },
         }),
         TableKit.configure({ table: { resizable: false } }),
         Placeholder.configure({ placeholder: "Write, or type '/' for blocks" }),
         WrittenCode,
+        Quote,
         BubbleMenu.configure({ element: bubbleMenu }),
         MediaImage,
         MediaGallery,
@@ -735,6 +738,7 @@ bubbleMenu.addEventListener('click', (event) => {
 });
 
 field('code-insert').addEventListener('click', () => insertCode(editor));
+field('quote-insert').addEventListener('click', () => insertQuote(editor));
 
 field('table-tools').addEventListener('click', (event) => {
     const button = event.target.closest('[data-table]');

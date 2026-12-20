@@ -74,7 +74,11 @@ final class ContentUnitTest extends TestCase
             ['type' => 'orderedList', 'attrs' => ['start' => 3], 'content' => [['type' => 'listItem', 'content' => [$paragraph]]]],
             "<ol start=\"3\">\n<li><p>x</p>\n</li>\n</ol>\n",
         ];
-        yield 'quote' => [['type' => 'blockquote', 'content' => [$paragraph]], "<blockquote>\n<p>x</p>\n</blockquote>\n"];
+        yield 'quote' => [['type' => 'blockquote', 'content' => [$paragraph]], "<figure class=\"quote\">\n<blockquote>\n<p>x</p>\n</blockquote>\n</figure>\n"];
+        yield 'quote with a source' => [
+            ['type' => 'blockquote', 'attrs' => ['source' => ' — A & B '], 'content' => [$paragraph]],
+            "<figure class=\"quote\">\n<blockquote>\n<p>x</p>\n</blockquote>\n<figcaption>A &amp; B</figcaption>\n</figure>\n",
+        ];
         yield 'code block' => [['type' => 'codeBlock', 'attrs' => ['language' => 'php'], 'content' => [$text]], "<pre><code class=\"language-php\">x</code></pre>\n"];
         yield 'rule' => [['type' => 'horizontalRule'], "<hr>\n"];
         yield 'table' => [
