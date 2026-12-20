@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
@@ -7,7 +10,8 @@ const THEMES = ['decree', 'broadsheet', 'quiet', 'almanac', 'terminal', 'zine', 
 
 // The way of a program that writes here: an author, a token for it, and an article through
 // the API. Its article goes to the trash at the end, so later tests don't meet it.
-test('makes an author and a token, and publishes under that name', async ({ page, context, baseURL, playwright }) => {
+test('makes an author and a token, and publishes under that name', async ({ page, context, baseURL, playwright }, info) => {
+    test.setTimeout(180_000);
     // Without the admin's cookies, like any program.
     const request = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     const problems = [];
@@ -45,16 +49,32 @@ test('makes an author and a token, and publishes under that name', async ({ page
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(headers['X-Edict-Token']);
     await axe();
 
-    const created = await request.post('/api/articles', { headers, data: { title: 'Diary of a browser', lang: 'en', markdown: 'Some **text**.' } });
+    // A phone's screenshot, uploaded first and then named in the text.
+    const shot = info.outputPath('phone.png');
+    execFileSync('vips', ['gaussnoise', shot, '390', '844']);
+    const uploaded = await request.put('/api/images?name=phone.png', { headers, data: readFileSync(shot) });
+    expect(uploaded.status()).toBe(201);
+    const image = await uploaded.json();
+    await expect.poll(async () => (await (await request.get(`/api/images/${image.id}`, { headers })).json()).status, { timeout: 120_000 }).toBe('ready');
+
+    const markdown = `Some **text**.\n\n![Noise on a phone](image:${image.id} "On a phone")`;
+    const created = await request.post('/api/articles', { headers, data: { title: 'Diary of a browser', lang: 'en', markdown, cover: { id: image.id, alt: 'The same noise' } } });
     expect(created.status()).toBe(201);
-    const { id, version } = await created.json();
+    const { id, version, markdown: stored } = await created.json();
+    expect(stored).toBe(markdown);
     const published = await request.post(`/api/articles/${id}/publish`, { headers, data: { version } });
     expect(published.status()).toBe(200);
 
+    await page.goto('/diary-of-a-browser');
+    await expect(page.locator('figure.article-cover').getByAltText('The same noise')).toBeVisible();
     for (const theme of THEMES) {
         await page.goto(`/diary-of-a-browser?theme=${theme}`);
         await expect(page.locator('.byline')).toHaveText('by Browser bot (AI)');
         await expect(page.locator('.author-note')).toBeVisible();
+        const picture = page.getByAltText('Noise on a phone');
+        await picture.scrollIntoViewIfNeeded();
+        await expect.poll(() => picture.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
+        expect((await picture.boundingBox()).width, theme).toBeLessThanOrEqual(22 * 16);
         await axe();
     }
     await page.getByRole('link', { name: 'Browser bot' }).click();

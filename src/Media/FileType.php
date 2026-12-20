@@ -11,6 +11,9 @@ namespace Edict\Media;
  */
 final class FileType
 {
+    /** How much of a file decides. */
+    public const HEAD_BYTES = 32;
+
     private const NO_TYPE = ['kind' => 'file', 'extension' => 'bin'];
 
     /** Kept from the uploaded name. A PDF is recognised by its content instead. */
@@ -25,7 +28,14 @@ final class FileType
      */
     public static function of(string $path): array
     {
-        $head = (string) @file_get_contents($path, false, null, 0, 32);
+        return self::ofHead((string) @file_get_contents($path, false, null, 0, self::HEAD_BYTES));
+    }
+
+    /**
+     * @return array{kind: 'image'|'audio'|'video'|'file', extension: string}
+     */
+    public static function ofHead(string $head): array
+    {
         $riff = str_starts_with($head, 'RIFF') ? substr($head, 8, 4) : '';
 
         return match (true) {

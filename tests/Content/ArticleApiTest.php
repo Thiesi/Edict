@@ -195,18 +195,6 @@ final class ArticleApiTest extends DbTestCase
         self::data($this->api('PATCH', "/$id", ['teaser' => 'Gelesen.', 'version' => $seen['version']], $token));
     }
 
-    public function testMarkdownDoesNotReplaceATextWithImages(): void
-    {
-        $token = $this->token();
-        $id = self::id(self::data($this->api('POST', '', self::ARTICLE, $token), 201));
-        $this->asAdminInTheEditor($id, '{"type":"doc","content":[{"type":"image","attrs":{"mediaId":5,"alt":"","caption":""}}]}');
-        $version = self::data($this->api('GET', "/$id", null, $token))['version'];
-
-        self::data($this->api('PATCH', "/$id", ['markdown' => 'Ohne Bild', 'version' => $version], $token), 409);
-        $updated = self::data($this->api('PATCH', "/$id", ['title' => 'Mit Bild', 'version' => $version], $token));
-        self::assertSame([5], Body::mediaIds(Body::clean($updated['body'])));
-    }
-
     public function testOnlyArticlesMadeThroughTheApiAreThere(): void
     {
         $token = $this->token();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Edict\Content\PreviewLinks;
 use Edict\Http\AccountController;
 use Edict\Http\AdminAuthController;
+use Edict\Http\ApiImageController;
 use Edict\Http\ApiTokenController;
 use Edict\Http\ArticleAdminController;
 use Edict\Http\ArticleApiController;
@@ -148,6 +149,11 @@ return static function (App $app): void {
         $group->post('/{id:[0-9]{1,18}}/preview', [ArticleApiController::class, 'preview']);
         $group->post('/{id:[0-9]{1,18}}/publish', [ArticleApiController::class, 'publish']);
         $group->post('/{id:[0-9]{1,18}}/unpublish', [ArticleApiController::class, 'unpublish']);
+    })->add(RequireApiToken::class);
+
+    $app->group('/api/images', function (RouteCollectorProxy $group): void {
+        $group->put('', [ApiImageController::class, 'store']);
+        $group->get('/{id:[0-9]{1,18}}', [ApiImageController::class, 'show']);
     })->add(RequireApiToken::class);
 
     // Apache serves /media/ directly when deployed. This is for local development.
