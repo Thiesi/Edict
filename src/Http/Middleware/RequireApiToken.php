@@ -46,10 +46,11 @@ final readonly class RequireApiToken implements MiddlewareInterface
         }
 
         if ($request->getMethod() !== 'GET') {
-            if ($throttle->isApiWriteBlocked($token->id)) {
-                return $this->refuse(429, 'Too many changes with this token in a short time. Please try again later.')->withHeader('Retry-After', (string) LoginThrottle::WINDOW);
+            $isUpload = str_starts_with($request->getUri()->getPath(), '/api/images');
+            if ($isUpload ? $throttle->isApiUploadBlocked($token->id) : $throttle->isApiWriteBlocked($token->id)) {
+                return $this->refuse(429, ($isUpload ? 'Too many images' : 'Too many changes') . ' with this token in a short time. Please try again later.')->withHeader('Retry-After', (string) LoginThrottle::WINDOW);
             }
-            $throttle->recordApiWrite($token->id);
+            $isUpload ? $throttle->recordApiUpload($token->id) : $throttle->recordApiWrite($token->id);
         }
 
         return $handler->handle($request->withAttribute(self::ATTRIBUTE, $token))->withHeader('Cache-Control', 'no-store');

@@ -13,6 +13,7 @@ use Edict\Media\MediaLibrary;
 final readonly class BodyRenderer
 {
     private const COLUMN_SIZES = '(max-width: 42rem) 100vw, 42rem';
+    private const TALL_SIZES = '(max-width: 22rem) 100vw, 22rem';
     private const GALLERY_SIZES = '(max-width: 42rem) 50vw, 21rem';
     private const SUMMARY_SIZES = '8rem';
 
@@ -39,11 +40,21 @@ final readonly class BodyRenderer
                 return '';
             }
 
-            return "<figure class=\"media-image\">\n"
-                . self::picture($image, self::text($attrs, 'alt'), self::COLUMN_SIZES)
+            return '<figure class="media-image' . (self::isTall($image) ? ' tall' : '') . "\">\n"
+                . self::picture($image, self::text($attrs, 'alt'), self::isTall($image) ? self::TALL_SIZES : self::COLUMN_SIZES)
                 . self::caption($attrs)
                 . "</figure>\n";
         });
+    }
+
+    /**
+     * A phone's screenshot, say. Across the column it would be taller than the screen.
+     *
+     * @param array<string, mixed> $image
+     */
+    private static function isTall(array $image): bool
+    {
+        return is_int($image['width'] ?? null) && is_int($image['height'] ?? null) && $image['height'] > 1.6 * $image['width'];
     }
 
     /**

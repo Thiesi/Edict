@@ -102,6 +102,16 @@ final readonly class MediaInventory
     }
 
     /**
+     * @param list<int> $mediaIds
+     *
+     * @return list<int> those of them that are used nowhere
+     */
+    public function unusedOf(array $mediaIds): array
+    {
+        return $mediaIds === [] ? [] : array_values(array_diff($mediaIds, array_keys($this->uses())));
+    }
+
+    /**
      * How many of the published versions kept for restoring show this item.
      */
     public function oldVersionsOf(int $mediaId): int

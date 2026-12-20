@@ -453,7 +453,8 @@ final readonly class MediaLibrary
     }
 
     /**
-     * Stores a file that arrived in one piece, such as a logo from a plain form,
+     * Stores a file that arrived in one piece, such as a logo from a plain form or an
+     * image through the API,
      * through the same checks as a chunked upload.
      *
      * @param resource $stream
@@ -468,7 +469,13 @@ final readonly class MediaLibrary
         try {
             $received = 0;
             while ($received < $bytes) {
-                $now = $this->appendChunk($id, $received, $stream);
+                $chunk = fopen('php://temp', 'w+b');
+                if ($chunk === false || stream_copy_to_stream($stream, $chunk, self::CHUNK_BYTES) === false) {
+                    throw new MediaError('Could not read the file.');
+                }
+                rewind($chunk);
+                $now = $this->appendChunk($id, $received, $chunk);
+                fclose($chunk);
                 if ($now <= $received) {
                     throw new MediaError('The file arrived incomplete.');
                 }

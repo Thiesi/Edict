@@ -22,6 +22,7 @@ final readonly class LoginThrottle
     private const MAX_PER_USERNAME = 10;
     private const MAX_OTHER_PER_IP = 20;
     private const MAX_API_WRITES = 60;
+    private const MAX_API_UPLOADS = 60;
 
     public function __construct(private \PDO $pdo, private Clock $clock, private Config $config) {}
 
@@ -130,6 +131,20 @@ final readonly class LoginThrottle
     public function recordApiWrite(int $tokenId): void
     {
         $this->record($this->bucket('api-write', (string) $tokenId));
+    }
+
+    /**
+     * Images sent with a working token. Counted on their own, so that an article with many
+     * of them leaves enough writes for its text.
+     */
+    public function isApiUploadBlocked(int $tokenId): bool
+    {
+        return $this->failures($this->bucket('api-upload', (string) $tokenId)) >= self::MAX_API_UPLOADS;
+    }
+
+    public function recordApiUpload(int $tokenId): void
+    {
+        $this->record($this->bucket('api-upload', (string) $tokenId));
     }
 
     private function ipBucket(string $kind, string $ip): string

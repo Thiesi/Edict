@@ -38,6 +38,7 @@ use League\CommonMark\Parser\MarkdownParser;
  * Markdown to Edict's own body format (see Body), for text written outside the editor:
  * CommonMark with tables, strikethrough and bare web addresses as links. No HTML is ever
  * made from it. What the format can't hold is refused with a message, never dropped.
+ * MarkdownWriter goes the other way.
  *
  * @phpstan-type Marks list<array<string, mixed>>
  */
@@ -87,7 +88,7 @@ final class Markdown
     private static function block(Node $node): array
     {
         return match (true) {
-            $node instanceof Paragraph => self::node('paragraph', self::inline($node, [])),
+            $node instanceof Paragraph => self::media($node) ?? self::node('paragraph', self::inline($node, [])),
             $node instanceof Heading => self::heading($node),
             $node instanceof BlockQuote => self::quote($node),
             $node instanceof ListBlock => self::listBlock($node),
@@ -116,24 +117,115 @@ final class Markdown
     }
 
     /**
-     * A last paragraph that starts with a dash says where the quote is from. With a link or
-     * other formatting it stays text, because a source has none.
-     *
      * @return array<string, mixed>
      */
     private static function quote(BlockQuote $node): array
     {
-        $blocks = self::blocks($node);
+        ['source' => $source, 'content' => $blocks] = self::splitSource(self::blocks($node));
+
+        return $source === '' ? self::node('blockquote', self::atLeastAParagraph($blocks)) : self::node('blockquote', $blocks, ['source' => $source]);
+    }
+
+    /**
+     * A quote's last paragraph says where it is from if it starts with a dash. With a link or
+     * other formatting it stays text, because a source has none.
+     *
+     * @template T of array<mixed>
+     *
+     * @param list<T> $blocks
+     *
+     * @return array{source: string, content: list<T>}
+     */
+    public static function splitSource(array $blocks): array
+    {
         $last = count($blocks) > 1 ? $blocks[count($blocks) - 1] : [];
         $content = ($last['type'] ?? null) === 'paragraph' && is_array($last['content'] ?? null) ? $last['content'] : [];
-        $only = count($content) === 1 && is_array($content[0]) && !isset($content[0]['marks']) ? ($content[0]['text'] ?? null) : null;
-        if (is_string($only) && mb_strlen($only) <= Body::MAX_SHORT_TEXT && preg_match('/^(?:—|–|―|--)\s*(\S.*)$/uD', $only, $source) === 1) {
-            array_pop($blocks);
+        $only = count($content) === 1 && is_array($content[0] ?? null) && !isset($content[0]['marks']) ? ($content[0]['text'] ?? null) : null;
+        if (!is_string($only) || mb_strlen($only) > Body::MAX_SHORT_TEXT || preg_match('/^(?:—|–|―|--)\s*(\S.*)$/uD', $only, $source) !== 1) {
+            return ['source' => '', 'content' => $blocks];
+        }
+        array_pop($blocks);
 
-            return self::node('blockquote', $blocks, ['source' => $source[1]]);
+        return ['source' => $source[1], 'content' => $blocks];
+    }
+
+    /**
+     * Images, players and files are named by their ID, as in ![What it shows](image:12 "Caption"),
+     * in a paragraph of their own. Several images in one paragraph are a gallery.
+     *
+     * @return array<string, mixed>|null null for a paragraph of text
+     */
+    private static function media(Paragraph $node): ?array
+    {
+        $items = [];
+        foreach ($node->children() as $child) {
+            if ($child instanceof Image) {
+                $items[] = $child;
+            } elseif (!$child instanceof Newline && !($child instanceof Text && trim($child->getLiteral()) === '')) {
+                return null;
+            }
+        }
+        $items = array_map(self::mediaItem(...), $items);
+        if (count($items) < 2) {
+            return $items[0] ?? null;
         }
 
-        return self::node('blockquote', self::atLeastAParagraph($blocks));
+        $images = [];
+        foreach ($items as ['type' => $type, 'attrs' => $attrs]) {
+            if ($type !== 'image') {
+                throw new MarkdownProblem('Only images can stand together, as a gallery. A player or file needs a paragraph of its own.');
+            }
+            if ($attrs['caption'] !== '') {
+                throw new MarkdownProblem('Images in one paragraph are a gallery, and a gallery has no captions. For captions, put a blank line between the images.');
+            }
+            $images[] = ['mediaId' => $attrs['mediaId'], 'alt' => $attrs['alt'] ?? ''];
+        }
+        $gallery = ['type' => 'gallery', 'attrs' => ['items' => $images]];
+        $problem = Body::problem($gallery);
+
+        return $problem === null ? $gallery : throw new MarkdownProblem($problem);
+    }
+
+    /**
+     * @return array{type: string, attrs: array{mediaId: int, alt?: string, caption: string}}
+     */
+    private static function mediaItem(Image $image): array
+    {
+        if (preg_match('/^(image|player|file):([1-9][0-9]{0,17})$/D', $image->getUrl(), $match) !== 1) {
+            throw new MarkdownProblem('This image can’t be shown: “' . mb_substr($image->getUrl(), 0, 100) . '”. Upload it first, then name it by its ID, as in ![What it shows](image:12 "Caption").');
+        }
+        $alt = trim(self::plain($image));
+        $caption = trim($image->getTitle() ?? '');
+        foreach ([$alt, $caption] as $text) {
+            if (mb_strlen($text) > Body::MAX_SHORT_TEXT) {
+                throw new MarkdownProblem('Descriptions and captions can have up to ' . Body::MAX_SHORT_TEXT . ' characters: “' . mb_substr($text, 0, 60) . '…”.');
+            }
+        }
+        if ($match[1] === 'image') {
+            return ['type' => 'image', 'attrs' => ['mediaId' => (int) $match[2], 'alt' => $alt, 'caption' => $caption]];
+        }
+        if ($alt !== '') {
+            throw new MarkdownProblem('A player or file has no description, only a caption: ![](' . $match[0] . ' "Caption").');
+        }
+
+        return ['type' => $match[1], 'attrs' => ['mediaId' => (int) $match[2], 'caption' => $caption]];
+    }
+
+    /**
+     * An image's description: what its brackets hold, without any formatting.
+     */
+    private static function plain(Node $node): string
+    {
+        $text = '';
+        foreach ($node->children() as $child) {
+            $text .= match (true) {
+                $child instanceof Newline => ' ',
+                $child instanceof Text, $child instanceof Code, $child instanceof HtmlInline => $child->getLiteral(),
+                default => self::plain($child),
+            };
+        }
+
+        return $text;
     }
 
     /**
@@ -210,7 +302,7 @@ final class Markdown
                 $node instanceof Emphasis => self::inline($node, self::with($marks, ['type' => 'italic'])),
                 $node instanceof Strikethrough => self::inline($node, self::with($marks, ['type' => 'strike'])),
                 $node instanceof Link => self::inline($node, self::with($marks, self::link($node->getUrl()))),
-                $node instanceof Image => throw new MarkdownProblem('Images can’t be sent as Markdown. Leave them out and add them in the editor.'),
+                $node instanceof Image => throw new MarkdownProblem('An image needs a paragraph of its own, with an empty line before and after it.'),
                 $node instanceof HtmlInline => throw self::html($node->getLiteral()),
                 default => throw new MarkdownProblem('This Markdown isn’t supported: ' . $node::class . '.'),
             };

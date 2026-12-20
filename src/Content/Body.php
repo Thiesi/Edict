@@ -145,23 +145,33 @@ final class Body
      */
     public static function mediaIds(array $node): array
     {
+        return array_values(array_unique(array_column(self::media($node), 'id')));
+    }
+
+    /**
+     * Every place where a document shows media, in order.
+     *
+     * @param array<mixed> $node a clean document
+     *
+     * @return list<array{type: string, id: int, alt: string}> alt is empty for players and files, which have none
+     */
+    public static function media(array $node): array
+    {
+        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
         $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
-        $ids = [];
-        if (in_array($node['type'] ?? null, ['image', 'player', 'file'], true) && is_int($attrs['mediaId'] ?? null)) {
-            $ids[] = $attrs['mediaId'];
-        }
-        foreach (is_array($attrs['items'] ?? null) ? $attrs['items'] : [] as $item) {
+        $media = [];
+        foreach ($type === 'gallery' && is_array($attrs['items'] ?? null) ? $attrs['items'] : [$attrs] as $item) {
             if (is_array($item) && is_int($item['mediaId'] ?? null)) {
-                $ids[] = $item['mediaId'];
+                $media[] = ['type' => $type, 'id' => $item['mediaId'], 'alt' => is_string($item['alt'] ?? null) ? $item['alt'] : ''];
             }
         }
         foreach (is_array($node['content'] ?? null) ? $node['content'] : [] as $child) {
             if (is_array($child)) {
-                $ids = [...$ids, ...self::mediaIds($child)];
+                $media = [...$media, ...self::media($child)];
             }
         }
 
-        return array_values(array_unique($ids));
+        return $media;
     }
 
     public static function escape(string $text): string

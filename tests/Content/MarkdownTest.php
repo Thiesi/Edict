@@ -64,6 +64,31 @@ final class MarkdownTest extends TestCase
         );
     }
 
+    public function testMediaByTheirIds(): void
+    {
+        $markdown = <<<'MD'
+            ![A *red* `x`
+            & "co"](image:1 "Says \"hi\"")
+
+            ![a](image:2) ![](image:3)
+            ![c](image:2)
+
+            - ![](player:4 "A song")
+
+            ![](file:5)
+            MD;
+
+        self::assertSame([
+            ['type' => 'image', 'attrs' => ['mediaId' => 1, 'alt' => 'A red x & "co"', 'caption' => 'Says "hi"']],
+            ['type' => 'gallery', 'attrs' => ['items' => [['mediaId' => 2, 'alt' => 'a'], ['mediaId' => 3, 'alt' => ''], ['mediaId' => 2, 'alt' => 'c']]]],
+            ['type' => 'bulletList', 'content' => [['type' => 'listItem', 'content' => [
+                ['type' => 'paragraph'],
+                ['type' => 'player', 'attrs' => ['mediaId' => 4, 'caption' => 'A song']],
+            ]]]],
+            ['type' => 'file', 'attrs' => ['mediaId' => 5, 'caption' => '']],
+        ], Markdown::toBody($markdown)['content']);
+    }
+
     /**
      * @return iterable<string, array{string, string}> Markdown, and part of the message
      */
@@ -71,7 +96,15 @@ final class MarkdownTest extends TestCase
     {
         yield 'h1' => ['# Title', 'start at “##”'];
         yield 'h5' => ['##### Small', 'down to “####”'];
-        yield 'image' => ['![alt](https://example.org/a.png)', 'Images'];
+        yield 'image from elsewhere' => ['![alt](https://example.org/a.png)', 'Upload it first'];
+        yield 'image without an ID' => ['![alt](image:shot.png)', 'Upload it first'];
+        yield 'image within text' => ['a ![alt](image:1) b', 'a paragraph of its own'];
+        yield 'image in a link' => ['[![alt](image:1)](/about)', 'a paragraph of its own'];
+        yield 'image in a table' => ["| ![alt](image:1) |\n|---|", 'a paragraph of its own'];
+        yield 'gallery with a caption' => ["![a](image:1)\n![b](image:2 \"B\")", 'a gallery has no captions'];
+        yield 'gallery with a player' => ['![a](image:1) ![](player:2)', 'Only images can stand together'];
+        yield 'player with a description' => ['![a](player:1)', 'only a caption'];
+        yield 'description that is too long' => ['![' . str_repeat('a', 501) . '](image:1)', 'up to 500 characters'];
         yield 'html block' => ['<div>x</div>', 'HTML isn’t supported: “<div>x</div>”'];
         yield 'html inline' => ['a <br> b', 'HTML isn’t supported: “<br>”'];
         yield 'script link' => ['[x](javascript:alert(1))', 'This link can’t be used'];

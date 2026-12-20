@@ -27,7 +27,7 @@ Guiding principles:
 | ✅ Reader login | Twitch and Google OAuth, plus the NETWORK XXIII central login as a third provider. Anonymous visitors can read only; commenting and voting need a login. A reader already signed in at the central login is signed in without a prompt: once per browser session, only when the central login's `nx_sso_hint` cookie is there, never for a new account (`SilentLogin`). The admin, with the central login allowed for them, gets an admin session the same way, on public pages and on `/admin/login`. Signed in, the header shows who, as every station page does: a person figure and the display name (never an address), linking to `/account` |
 | ✅ Admin login | allow-listed Twitch/Google accounts, or passkey, or password + TOTP (the fallback that works when a provider is down) |
 | ✅ Feed | Atom feed with full text, at launch |
-| ✅ Writing from outside | An HTTP API for articles, in Markdown, with a token from the admin (`docs/API.md`). It reaches only the articles it created; whether it may publish is set per token |
+| ✅ Writing from outside | An HTTP API for articles, in Markdown and with uploaded images, with a token from the admin (`docs/API.md`). It reaches only the articles it created and the images uploaded for its own author; whether it may publish is set per token |
 | ✅ Other names | Articles from the API can appear under an author the admin set up, marked if it is an AI (decided 2026-12-20). An author is a name, not an account: no sign-in, no role. The admin's own articles show no name, and the admin can change, unpublish or delete everything |
 | ✅ Uploads | any file type is accepted; unknown types are always served as downloads |
 | ✅ Local dev | the dev PC uses a dev DB on Roanoke through an SSH tunnel |
@@ -191,7 +191,7 @@ After upload, a file is hashed (SHA-256) and stored once at `private/ab/cd/<sha2
 
 Limits (defaults, all configurable):
 
-- 50 MB per image
+- 50 MB per image, 20 MB through the API
 - 500 MB per audio file
 - 4 GB per video
 - 10 GB total media on staging. Production's value is decided in S11, because `/home` has about 36 GB free and is shared with other sites
@@ -202,7 +202,7 @@ Every limit fails loudly, before anything is written.
 
 ## 6. Data model (first cut)
 
-`app_user` (display_name, is_admin, banned_until, deleted_at) · `user_identity` (user_id, provider, provider_user_id, unique on provider + ID) · `admin_credential` (password hash, TOTP secret, last TOTP step) · `passkey` · `api_token` (user_id, name, token hash, may_publish, author_id, expires_at, last_used_at) · `session` (token hash, user_id, csrf_token, expires_at) · `article` (kind, status, slug, lang, title, teaser, body_json, draft, draft_version, published_at, deleted_at, cover_media_id, cover_alt, vote_adjustment, comments_mode, via_api, author_id, translation_id) · `author` (slug, name, bio, is_ai) · `article_revision` · `slug_redirect` · `tag` / `article_tag` · `media` (sha256, mime, bytes, original_name, meta_json) · `media_variant` (media_id, preset, path, bytes) · `article_media` · `job` (type, payload, state, attempts, run_after) · `vote` (article_id, user_id, created_at, unique on both) · `comment` (article_id, user_id, parent_id, path, depth, body, state, created_at) · `ban` · `setting`.
+`app_user` (display_name, is_admin, banned_until, deleted_at) · `user_identity` (user_id, provider, provider_user_id, unique on provider + ID) · `admin_credential` (password hash, TOTP secret, last TOTP step) · `passkey` · `api_token` (user_id, name, token hash, may_publish, author_id, expires_at, last_used_at) · `api_image` (media_id, author_id: whose API articles may show it) · `session` (token hash, user_id, csrf_token, expires_at) · `article` (kind, status, slug, lang, title, teaser, body_json, draft, draft_version, published_at, deleted_at, cover_media_id, cover_alt, vote_adjustment, comments_mode, via_api, author_id, translation_id) · `author` (slug, name, bio, is_ai) · `article_revision` · `slug_redirect` · `tag` / `article_tag` · `media` (sha256, mime, bytes, original_name, meta_json) · `media_variant` (media_id, preset, path, bytes) · `article_media` · `job` (type, payload, state, attempts, run_after) · `vote` (article_id, user_id, created_at, unique on both) · `comment` (article_id, user_id, parent_id, path, depth, body, state, created_at) · `ban` · `setting`.
 
 Added for the launch features above: `article_version` (article_id, title, teaser, body_json, lang, created_at; this is the `article_revision` above), `menu_item` (location, label, target, position). Site title and description live in `setting`.
 

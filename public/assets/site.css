@@ -963,6 +963,18 @@ figure.media-image {
     margin: 1.5rem 0;
 }
 
+/* A phone's screenshot. The long selector is for themes that set a width of their own. */
+.site-content article > figure.media-image.tall,
+figure.media-image.tall {
+    max-width: min(100%, 22rem);
+    margin-right: auto;
+    margin-left: auto;
+}
+
+figure.media-image.tall img {
+    width: 100%;
+}
+
 figure.media-image img,
 .media-gallery img,
 video.media-loop {

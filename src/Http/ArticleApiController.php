@@ -13,12 +13,14 @@ use Edict\Content\Articles;
 use Edict\Content\Body;
 use Edict\Content\Markdown;
 use Edict\Content\MarkdownProblem;
+use Edict\Content\MarkdownWriter;
 use Edict\Content\PreviewLinks;
 use Edict\Content\Slugs;
 use Edict\Content\SlugTaken;
 use Edict\Content\StaleDraft;
 use Edict\Content\Translations;
 use Edict\Http\Middleware\RequireApiToken;
+use Edict\Media\ApiImages;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -39,6 +41,7 @@ final readonly class ArticleApiController
         private PreviewLinks $previewLinks,
         private Config $config,
         private Translations $translations,
+        private ApiImages $images,
     ) {}
 
     public function index(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -85,6 +88,10 @@ final readonly class ArticleApiController
         $translation = is_int($data['translation'] ?? null) ? $data['translation'] : null;
         if ($translation !== null && ($problem = $this->translationProblem($token, null, $input->lang, $translation)) !== null) {
             $errors['translation'] = $problem;
+        }
+        $problem = $this->images->problem(Body::decode($input->body), [], $token->authorId);
+        if ($problem !== null) {
+            $errors['markdown'] ??= $problem;
         }
         if ($errors !== []) {
             return self::invalid($response, $errors);
@@ -138,17 +145,25 @@ final readonly class ArticleApiController
         }
 
         $current = $article->input();
-        if (array_key_exists('markdown', $data) && Body::mediaIds(Body::decode($current->body)) !== []) {
-            return self::json($response->withStatus(409), [
-                'error' => 'The text has images or other media now, added in the editor, and Markdown can’t carry them. Change the text in the editor; the other fields can still be changed here.',
-            ]);
-        }
         $fields = json_decode($current->toJson(), true);
         [$input, $errors] = self::input(is_array($fields) ? $fields : [], $data);
         if ($input->slug !== '' && !$this->articles->canUseSlug($input->slug, $article->id)) {
             $errors['slug'] ??= 'That address is already in use.';
         }
         $token = self::token($request);
+        if (array_key_exists('markdown', $data) && !isset($errors['markdown'])) {
+            [$before, $after] = [Body::decode($current->body), Body::decode($input->body)];
+            $lost = $this->images->lost($after, $before, $token->authorId);
+            if ($lost !== []) {
+                return self::json($response->withStatus(409), [
+                    'error' => 'The text has media from the editor that yours leaves out (' . implode(', ', $lost) . '), and only the admin can remove it. Get the article, and keep it where its “markdown” has it.',
+                ]);
+            }
+            $problem = $this->images->problem($after, $before, $token->authorId);
+            if ($problem !== null) {
+                $errors['markdown'] = $problem;
+            }
+        }
         $translation = is_int($data['translation'] ?? null) ? $data['translation'] : null;
         $relinks = array_key_exists('translation', $data) && $translation !== $article->translationId;
         if ($relinks && $translation !== null && ($problem = $this->translationProblem($token, $article, $input->lang, $translation)) !== null) {
@@ -400,7 +415,9 @@ final readonly class ArticleApiController
      */
     private function article(ResponseInterface $response, Article $article, array $extra = []): ResponseInterface
     {
-        return self::json($response, $this->summary($article) + $extra + ['body' => Body::decode($article->input()->body)]);
+        $body = Body::decode($article->input()->body);
+
+        return self::json($response, $this->summary($article) + $extra + ['markdown' => MarkdownWriter::write($body), 'body' => $body]);
     }
 
     /**
