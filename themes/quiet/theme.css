@@ -115,8 +115,12 @@ article > h1 {
     font-style: normal;
 }
 
-blockquote {
-    border-left-width: 2px;
+.quote {
+    border: 0;
+}
+
+.quote::before {
+    color: var(--muted);
 }
 
 .site-footer {

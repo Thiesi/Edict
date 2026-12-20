@@ -316,6 +316,21 @@ final class ArticleFlowTest extends DbTestCase
         self::assertStringContainsString('href="/captioned"', (string) $this->get('/search?q=lighthouse')->getBody());
     }
 
+    public function testSearchFindsAQuotesSource(): void
+    {
+        $words = static fn(string $text): array => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]]];
+        // One with a source and one without: looking for the source must not trip over the second.
+        $this->published(['slug' => 'quoting', 'body' => ['type' => 'doc', 'content' => [
+            ['type' => 'blockquote', 'content' => $words('Nobody knows who said this')],
+            ['type' => 'blockquote', 'attrs' => ['source' => 'Ada Lovelace'], 'content' => $words('The engine weaves patterns')],
+        ]]]);
+
+        foreach (['Lovelace', 'engine', 'nobody'] as $word) {
+            self::assertStringContainsString('href="/quoting"', (string) $this->get('/search?q=' . $word)->getBody(), $word);
+        }
+        self::assertStringContainsString('<figcaption>Ada Lovelace</figcaption>', (string) $this->get('/quoting')->getBody());
+    }
+
     public function testSearchExcerptsAreEscaped(): void
     {
         $this->published(['slug' => 'risky', 'body' => json_decode(Doc::text('Beware: 1 < 2 & <script>alert(1)</script> the dragon here.'), true)]);

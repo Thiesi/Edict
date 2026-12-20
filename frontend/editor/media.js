@@ -17,7 +17,7 @@ export const preview = (media) => {
 };
 
 // Tiptap doesn't give function node views updateAttributes, so this sets them itself.
-const attributeSetter = (editor, getPos, getNode) => (attrs) => {
+export const attributeSetter = (editor, getPos, getNode) => (attrs) => {
     const position = getPos();
     if (typeof position === 'number') {
         editor.view.dispatch(editor.state.tr.setNodeMarkup(position, undefined, { ...getNode().attrs, ...attrs }));
@@ -207,7 +207,7 @@ const fileCard = (media) => {
     return card;
 };
 
-const textField = (label, value, onInput) => {
+export const textField = (label, value, onInput) => {
     const wrapper = document.createElement('label');
     wrapper.textContent = label;
     const input = document.createElement('input');

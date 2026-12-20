@@ -25,6 +25,7 @@
   "dependencies": {
     "@floating-ui/dom": "1.8.0",
     "@tiptap/core": "3.33.0",
+    "@tiptap/extension-blockquote": "3.33.0",
     "@tiptap/extension-bubble-menu": "3.33.0",
     "@tiptap/extension-code-block-lowlight": "3.33.0",
     "@tiptap/extension-table": "3.33.0",

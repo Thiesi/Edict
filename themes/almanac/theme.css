@@ -137,18 +137,18 @@ article > p:has(> time) {
     color: var(--muted);
 }
 
-blockquote {
-    border-left: 0;
+/* A note stuck onto the page. */
+.quote {
+    border-left: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+}
+
+.quote blockquote {
     font-style: italic;
 }
 
-blockquote::before {
-    content: '“';
-    float: left;
-    margin: -0.4rem 0.4rem 0 -0.2rem;
+.quote::before {
     color: var(--margin-line);
-    font-size: 3rem;
-    line-height: 1;
 }
 
 .site-footer {

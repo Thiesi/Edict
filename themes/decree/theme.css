@@ -183,8 +183,13 @@ article > p:has(> time) {
     }
 }
 
-blockquote {
-    border-left-color: var(--gold);
+/* A framed citation, in gold. */
+.quote {
+    border: 3px double var(--gold);
+}
+
+.quote::before {
+    color: var(--gold);
 }
 
 .site-footer {

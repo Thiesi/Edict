@@ -320,11 +320,23 @@ textarea {
 }
 
 /* A note in the margin of the drawing. */
-blockquote {
-    padding: 0.5rem 1rem;
+.quote {
     border: 1px dashed var(--border);
     border-left: 3px solid var(--accent);
-    color: var(--fg);
+}
+
+/* The source is no figure's caption: it gets no rule and no number. */
+.quote > figcaption {
+    padding-top: 0;
+    border-top: 0;
+    counter-increment: none;
+}
+
+.quote > figcaption::before {
+    content: '— ';
+    content: '— ' / '';
+    margin-right: 0;
+    color: inherit;
 }
 
 pre {

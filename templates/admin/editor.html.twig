@@ -14,6 +14,7 @@
                 <a class="button button-quiet" id="preview" href="/admin/articles/{{ article.id }}/preview" target="_blank" rel="noopener">Preview</a>
                 {% if article.isLive and not article.deletedAt %}<a class="button button-quiet" href="/{{ article.slug }}" target="_blank" rel="noopener">View</a>{% endif %}
                 <a class="button button-quiet" href="#details-start">Details</a>
+                <button type="button" id="quote-insert">Quote</button>
                 <button type="button" id="code-insert">Code block</button>
                 <button type="button" id="media-toggle" aria-expanded="false" aria-controls="media-panel">Media</button>
                 {% if not article.deletedAt %}

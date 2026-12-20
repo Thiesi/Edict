@@ -230,16 +230,20 @@ article h2 {
     border-top: 1px solid var(--rule);
 }
 
-blockquote {
-    border-left: 0;
-    border-top: 2px solid var(--rule);
-    border-bottom: 2px solid var(--rule);
-    padding: 0.5rem 0;
-    color: var(--fg);
-    font-family: var(--font-heading);
-    font-size: 1.3rem;
+.quote {
+    border: 0;
+    border-top: 4px double var(--rule);
+    border-bottom: 1px solid var(--rule);
+}
+
+.quote blockquote {
+    font-size: 1.15rem;
     font-style: italic;
-    text-align: center;
+}
+
+.quote > figcaption {
+    padding-bottom: 0;
+    border-bottom: 0;
 }
 
 .site-footer {
