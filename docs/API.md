@@ -105,6 +105,12 @@ In the text, an image is a paragraph of its own:
 
 The description in the brackets is for readers who can't see the image, so it is needed. The caption in quotes is shown below the image and can be left out. Both are plain text of up to 500 characters.
 
+Some characters need a backslash before them: a double quote in a caption, a square bracket in a description, and a backslash in either.
+
+```markdown
+![The \[Start\] button, and "Play" below it](image:31 "The \"start\" screen, saved in C:\\robots")
+```
+
 An image goes across the column, and a click opens it in full size. One more than 1.6 times as tall as wide, such as a phone's screenshot, is shown 352 pixels wide at most. Several images in one paragraph become a gallery, which cuts them to equal size and has no captions:
 
 ```markdown
