@@ -275,28 +275,42 @@ final class AuthorFlowTest extends DbTestCase
         self::assertSame('PATCH: builder (AI)', $this->service(Authors::class)->find($author->id)?->label());
     }
 
-    public function testTheAddressFollowsTheNameUntilReadersHaveSeenAnArticle(): void
+    public function testTheAddressFollowsTheNameAndTheOldOneForwards(): void
     {
+        $cookies = $this->adminSession();
         $authors = $this->service(Authors::class);
-        $authors->create('Televsior dev', '', true);
-        $id = $authors->findBySlug('televsior-dev')?->id;
+        $authors->create('Televsio dev', '', true);
+        $id = $authors->findBySlug('televsio-dev')?->id;
         self::assertNotNull($id);
         $token = $this->service(ApiTokens::class)->create($this->adminId, 'Test', true, $id);
-        self::data($this->api('POST', '', ['title' => 'Draft', 'lang' => 'en', 'markdown' => 'Text.'], $token), 201);
 
-        $authors->update($id, 'Televisor dev', '', true);
-        self::assertSame('televisor-dev', $authors->find($id)?->slug);
-
-        $authors->create('Someone', '', true);
-        $authors->update($id, 'Someone', '', true);
-        self::assertSame('televisor-dev', $authors->find($id)?->slug, 'that address is taken');
+        // Nobody has seen this one, so it is free again.
+        $authors->update($id, 'Televsior dev', '', true);
+        self::assertSame('televsior-dev', $authors->find($id)?->slug);
+        self::assertTrue($authors->create('Televsio dev', '', true));
 
         $article = $this->publish($token, 'Seen');
+        $this->adminPost($cookies, "/admin/authors/$id", ['name' => 'Televisor dev', 'bio' => '', 'ai' => 'yes']);
+        self::assertStringContainsString('Seen', $this->page('/author/televisor-dev'));
+        $old = $this->get('/author/televsior-dev');
+        self::assertSame([301, '/author/televisor-dev'], [$old->getStatusCode(), $old->getHeaderLine('Location')]);
+
+        // No chains, and no other author gets an address that readers know.
         $authors->update($id, 'Televisor', '', true);
-        self::assertSame('televisor-dev', $authors->find($id)?->slug);
+        self::assertSame('/author/televisor', $this->get('/author/televsior-dev')->getHeaderLine('Location'));
+        self::assertFalse($authors->create('Televsior dev', '', true));
+        $other = $authors->findBySlug('televsio-dev')?->id;
+        self::assertNotNull($other);
+        $authors->update($other, 'Televisor dev', '', true);
+        self::assertSame('televsio-dev', $authors->find($other)?->slug);
+
+        // Back to an earlier name.
+        $authors->update($id, 'Televisor dev', '', true);
+        self::assertStringContainsString('Seen', $this->page('/author/televisor-dev'));
+        self::assertSame('/author/televisor-dev', $this->get('/author/televisor')->getHeaderLine('Location'));
+
         $this->service(Articles::class)->unpublish($article);
-        $authors->update($id, 'Televisor', '', true);
-        self::assertSame('televisor-dev', $authors->find($id)?->slug, 'readers may have linked to it');
+        self::assertSame(404, $this->get('/author/televisor')->getStatusCode(), 'as without anything published');
     }
 
     public function testAnAuthorWithArticlesStaysAndOneWithoutTakesItsTokensAlong(): void
@@ -337,8 +351,11 @@ final class AuthorFlowTest extends DbTestCase
 
     public function testAnExportKeepsTheAuthors(): void
     {
-        $this->publish($this->token($this->author()), 'Entry');
+        $author = $this->author();
+        $this->publish($this->token($author), 'Entry');
         $this->publish($this->token(null), 'Own words');
+        $this->service(Authors::class)->update($author->id, 'PATCH: builder', '', true);
+        $this->service(Authors::class)->update($author->id, 'PATCH: dev', '', true);
         $json = $this->service(Export::class)->json();
 
         $this->pdo->exec('TRUNCATE article, author, tag, media RESTART IDENTITY CASCADE');
@@ -346,6 +363,8 @@ final class AuthorFlowTest extends DbTestCase
 
         self::assertStringContainsString('PATCH: dev</a> (AI)', $this->page('/entry'));
         self::assertStringNotContainsString('rel="author"', $this->page('/own-words'), 'only the related entry has a name there');
+
+        self::assertSame('/author/patch-dev', $this->get('/author/patch-builder')->getHeaderLine('Location'));
 
         // A name that would get lost stops the restore instead.
         $this->pdo->exec('TRUNCATE article, author, tag, media RESTART IDENTITY CASCADE');

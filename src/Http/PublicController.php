@@ -133,6 +133,11 @@ final readonly class PublicController
         $total = $author === null ? 0 : $this->articles->publicCountByAuthor($author->id);
         // As for a tag: without anything published, readers don't hear of it.
         if ($author === null || $total === 0) {
+            $target = $author === null ? $this->authors->redirectTarget($args['slug'] ?? '') : null;
+            if ($target !== null) {
+                return $response->withStatus(301)->withHeader('Location', '/author/' . $target);
+            }
+
             throw new HttpNotFoundException($request);
         }
         $page = self::page($request, $total);

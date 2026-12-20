@@ -73,11 +73,14 @@ final readonly class Authors
     }
 
     /**
-     * @return bool false if another author already has the address this name would get
+     * @return bool false if another author has, or had, the address this name would get
      */
     public function create(string $name, string $bio, bool $isAi): bool
     {
         $clean = Accounts::cleanName($name) ?? throw new \InvalidArgumentException('Unusable author name');
+        if (!$this->slugIsFree(Slugs::fromText($clean), null)) {
+            return false;
+        }
         $stmt = $this->pdo->prepare('INSERT INTO author (slug, name, bio, is_ai, created_at) VALUES (?, ?, ?, ?, to_timestamp(?)) ON CONFLICT (slug) DO NOTHING');
         $stmt->execute([Slugs::fromText($clean), $clean, self::cleanBio($bio), $isAi ? 'true' : 'false', $this->clock->now()]);
 
@@ -85,20 +88,57 @@ final readonly class Authors
     }
 
     /**
-     * Changes what readers see on all the author's articles. The address follows the name
-     * until readers have seen one of them, unless another author has it. Then it stays.
+     * Changes what readers see on all the author's articles. The address follows the name,
+     * unless another author has it. If readers may know the old one, it forwards.
      */
     public function update(int $id, string $name, string $bio, bool $isAi): void
     {
         $clean = Accounts::cleanName($name) ?? throw new \InvalidArgumentException('Unusable author name');
         $slug = Slugs::fromText($clean);
-        $this->pdo->prepare(
-            'UPDATE author w SET name = ?, bio = ?, is_ai = ?,
-                    slug = CASE WHEN EXISTS (SELECT 1 FROM article a WHERE a.author_id = w.id AND a.published_at <= to_timestamp(?))
-                                  OR EXISTS (SELECT 1 FROM author o WHERE o.slug = ? AND o.id <> w.id)
-                           THEN w.slug ELSE ? END
-             WHERE w.id = ?',
-        )->execute([$clean, self::cleanBio($bio), $isAi ? 'true' : 'false', $this->clock->now(), $slug, $slug, $id]);
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare('SELECT slug FROM author WHERE id = ? FOR UPDATE');
+            $stmt->execute([$id]);
+            $old = $stmt->fetchColumn();
+            if (is_string($old) && $slug !== $old && $this->slugIsFree($slug, $id)) {
+                $this->pdo->prepare('DELETE FROM author_redirect WHERE old_slug = ?')->execute([$slug]);
+                $this->pdo->prepare('UPDATE author SET slug = ? WHERE id = ?')->execute([$slug, $id]);
+                $this->pdo->prepare(
+                    'INSERT INTO author_redirect (old_slug, author_id)
+                     SELECT ?, ? WHERE EXISTS (SELECT 1 FROM article WHERE author_id = ? AND published_at <= to_timestamp(?))',
+                )->execute([$old, $id, $id, $this->clock->now()]);
+            }
+            $this->pdo->prepare('UPDATE author SET name = ?, bio = ?, is_ai = ? WHERE id = ?')->execute([$clean, self::cleanBio($bio), $isAi ? 'true' : 'false', $id]);
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Where an old address leads now, if readers can find the author there.
+     */
+    public function redirectTarget(string $slug): ?string
+    {
+        $stmt = $this->pdo->prepare('SELECT w.slug FROM author_redirect r JOIN author w ON w.id = r.author_id WHERE r.old_slug = ?');
+        $stmt->execute([$slug]);
+        $target = $stmt->fetchColumn();
+
+        return is_string($target) && in_array($target, $this->publicSlugs(), true) ? $target : null;
+    }
+
+    private function slugIsFree(string $slug, ?int $authorId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT 1 FROM author WHERE slug = ? AND id IS DISTINCT FROM ?
+             UNION ALL
+             SELECT 1 FROM author_redirect WHERE old_slug = ? AND author_id IS DISTINCT FROM ?',
+        );
+        $stmt->execute([$slug, $authorId, $slug, $authorId]);
+
+        return $stmt->fetchColumn() === false;
     }
 
     /**
@@ -143,12 +183,23 @@ final readonly class Authors
     /**
      * For the JSON export.
      *
-     * @return list<array{slug: string, name: string, bio: string, ai: bool}>
+     * @return list<array{slug: string, name: string, bio: string, ai: bool, old_slugs: list<string>}>
      */
     public function export(): array
     {
+        $old = [];
+        $stmt = $this->pdo->query('SELECT old_slug, author_id FROM author_redirect ORDER BY old_slug');
+        foreach ($stmt === false ? [] : $stmt->fetchAll() as $row) {
+            if (is_array($row)) {
+                $old[Row::int($row, 'author_id')][] = Row::str($row, 'old_slug');
+            }
+        }
+
         return array_map(
-            static fn(array $row): array => ['slug' => $row['author']->slug, 'name' => $row['author']->name, 'bio' => $row['author']->bio, 'ai' => $row['author']->isAi],
+            static fn(array $row): array => [
+                'slug' => $row['author']->slug, 'name' => $row['author']->name, 'bio' => $row['author']->bio, 'ai' => $row['author']->isAi,
+                'old_slugs' => $old[$row['author']->id] ?? [],
+            ],
             $this->all(),
         );
     }

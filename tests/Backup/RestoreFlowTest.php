@@ -301,7 +301,7 @@ final class RestoreFlowTest extends DbTestCase
         $export = $this->export();
 
         self::assertSame('edict-export', $export['format']);
-        self::assertSame(4, $export['version']);
+        self::assertSame(5, $export['version']);
         self::assertIsArray($export['settings']);
         self::assertSame('Logbook', $export['settings']['title']);
         self::assertSame($ids['image'], $export['settings']['favicon']);
@@ -457,7 +457,7 @@ final class RestoreFlowTest extends DbTestCase
             'bad date' => [['articles', 1, 'updated_at'], 'yesterday', 'not a valid date'],
             'bad media hash' => [['media', 0, 'sha256'], '../../etc/passwd', 'no valid SHA-256'],
             'bad setting' => [['settings', 'menu'], 'Archive | /archive', 'The setting "menu" has the wrong type'],
-            'unknown version' => [['version'], 5, 'version 5'],
+            'unknown version' => [['version'], 6, 'version 6'],
             'unknown format' => [['format'], 'wordpress-wxr', 'format is unknown'],
         ];
         foreach ($cases as $name => [$path, $value, $message]) {
