@@ -321,7 +321,7 @@ final class AuthorFlowTest extends DbTestCase
         $this->service(Restore::class)->fromJson($json);
 
         self::assertStringContainsString('PATCH: dev</a> (AI)', $this->page('/entry'));
-        self::assertStringNotContainsString('byline', $this->page('/own-words'));
+        self::assertStringNotContainsString('rel="author"', $this->page('/own-words'), 'only the related entry has a name there');
 
         // A name that would get lost stops the restore instead.
         $this->pdo->exec('TRUNCATE article, author, tag, media RESTART IDENTITY CASCADE');
