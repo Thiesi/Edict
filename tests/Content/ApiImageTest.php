@@ -273,6 +273,74 @@ final class ApiImageTest extends DbTestCase
         self::assertSame($without, $updated['markdown']);
     }
 
+    public function testACoverIsSetReplacedAndRemoved(): void
+    {
+        $first = self::id(self::data($this->upload(self::PNG . 'first'), 201));
+        $second = self::id(self::data($this->upload(self::PNG . 'second'), 201));
+        $article = ['title' => 'Logbuch', 'lang' => 'de', 'markdown' => 'Text.'];
+
+        $created = self::data($this->api('POST', '/articles', $article + ['cover' => ['id' => $first, 'alt' => 'Ein Roboter']]), 201);
+        $id = self::id($created);
+        self::assertSame(['id' => $first, 'alt' => 'Ein Roboter'], $created['cover']);
+        $stored = $this->service(Articles::class)->find($id)?->input();
+        self::assertSame([$first, 'Ein Roboter'], [$stored?->cover, $stored?->coverAlt]);
+
+        // Left alone by other changes, such as a new text.
+        self::assertSame($created['cover'], self::data($this->api('PATCH', "/articles/$id", ['markdown' => 'Neu.']))['cover']);
+        $cover = ['id' => $second, 'alt' => 'Zwei'];
+        self::assertSame($cover, self::data($this->api('PATCH', "/articles/$id", ['cover' => $cover]))['cover']);
+        self::assertNull(self::data($this->api('PATCH', "/articles/$id", ['cover' => null]))['cover']);
+        self::assertNull(self::data($this->api('GET', "/articles/$id"))['cover']);
+    }
+
+    public function testAnUnusableCoverIsRefused(): void
+    {
+        $own = self::id(self::data($this->upload(self::PNG . 'own'), 201));
+        $private = $this->fromTheEditor(self::PNG . 'private');
+        $covers = [
+            [$own, '"id": 12'],
+            [['id' => $own], '"id": 12'],
+            [['id' => (string) $own, 'alt' => 'x'], '"id": 12'],
+            [['id' => $own, 'alt' => 'x', 'caption' => 'y'], '"id": 12'],
+            [['id' => $own, 'alt' => ' '], 'no description'],
+            [['id' => $own, 'alt' => str_repeat('x', 501)], 'up to 500 characters'],
+            [['id' => $private, 'alt' => 'x'], "no image $private among those"],
+        ];
+        foreach ($covers as [$cover, $message]) {
+            $answer = self::data($this->api('POST', '/articles', ['title' => 'Logbuch', 'lang' => 'de', 'markdown' => 'Text.', 'cover' => $cover]), 422);
+            self::assertIsArray($answer['errors']);
+            self::assertSame(['cover'], array_keys($answer['errors']));
+            self::assertIsString($answer['errors']['cover']);
+            self::assertStringContainsString($message, $answer['errors']['cover']);
+        }
+    }
+
+    public function testTheAdminsCoverStays(): void
+    {
+        $own = self::id(self::data($this->upload(self::PNG . 'own'), 201));
+        $added = $this->fromTheEditor(self::PNG . 'added');
+        $id = self::id($this->draft('Text.'));
+        $articles = $this->service(Articles::class);
+        $article = $articles->find($id);
+        self::assertNotNull($article);
+        $input = $article->input();
+        $changed = new ArticleInput($input->title, $input->slug, $input->lang, $input->teaser, $input->body, $input->tags, $added, '');
+        self::assertNotNull($articles->saveDraft($id, $article->draftVersion, 'browser-tab', $changed->toJson()));
+        $seen = self::data($this->api('GET', "/articles/$id"));
+        self::assertSame(['id' => $added, 'alt' => ''], $seen['cover']);
+
+        foreach ([null, ['id' => $own, 'alt' => 'x']] as $cover) {
+            $refused = self::data($this->api('PATCH', "/articles/$id", ['cover' => $cover, 'version' => $seen['version']]), 409);
+            self::assertStringContainsString("leaves out ($added)", self::error($refused));
+        }
+
+        // It may get a description, and move into the text to make room for another.
+        $described = self::data($this->api('PATCH', "/articles/$id", ['cover' => ['id' => $added, 'alt' => 'Vom Admin'], 'version' => $seen['version']]));
+        self::assertSame(['id' => $added, 'alt' => 'Vom Admin'], $described['cover']);
+        $moved = self::data($this->api('PATCH', "/articles/$id", ['cover' => ['id' => $own, 'alt' => 'x'], 'markdown' => "![Vom Admin](image:$added)"]));
+        self::assertSame("![Vom Admin](image:$added)", $moved['markdown']);
+    }
+
     public function testDeletingAnImageForgetsWhoseItWas(): void
     {
         $id = self::id(self::data($this->upload(self::PNG), 201));

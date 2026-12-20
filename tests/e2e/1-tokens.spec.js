@@ -58,13 +58,15 @@ test('makes an author and a token, and publishes under that name', async ({ page
     await expect.poll(async () => (await (await request.get(`/api/images/${image.id}`, { headers })).json()).status, { timeout: 120_000 }).toBe('ready');
 
     const markdown = `Some **text**.\n\n![Noise on a phone](image:${image.id} "On a phone")`;
-    const created = await request.post('/api/articles', { headers, data: { title: 'Diary of a browser', lang: 'en', markdown } });
+    const created = await request.post('/api/articles', { headers, data: { title: 'Diary of a browser', lang: 'en', markdown, cover: { id: image.id, alt: 'The same noise' } } });
     expect(created.status()).toBe(201);
     const { id, version, markdown: stored } = await created.json();
     expect(stored).toBe(markdown);
     const published = await request.post(`/api/articles/${id}/publish`, { headers, data: { version } });
     expect(published.status()).toBe(200);
 
+    await page.goto('/diary-of-a-browser');
+    await expect(page.locator('figure.article-cover').getByAltText('The same noise')).toBeVisible();
     for (const theme of THEMES) {
         await page.goto(`/diary-of-a-browser?theme=${theme}`);
         await expect(page.locator('.byline')).toHaveText('by Browser bot (AI)');

@@ -44,6 +44,7 @@ Bodies are JSON objects, sent with `Content-Type: application/json`, except for 
 | `teaser` | Up to 1000 characters |
 | `tags` | A list of up to 20 names. Edict has tags, not categories |
 | `slug` | The address. Made from the title if it isn't sent |
+| `cover` | The lead image: `{"id": 31, "alt": "What it shows"}`, or `null` for none. See [Images](#images) |
 | `translation` | The `id` of the same article in the other language, or `null` for none. See below |
 | `version` | Only for `PATCH` and `publish`, see below |
 
@@ -110,11 +111,13 @@ An image goes across the column, and a click opens it in full size. One more tha
 ![Front](image:31) ![Back](image:32)
 ```
 
+The article's `cover` is an uploaded image too, with a description but no caption. It stands above the text, and is the picture in lists and link previews, where its edges may be cut off. Landscape works best, such as 1920 × 1080. A theme may leave it out; Quiet does in lists.
+
 Audio, video and files can't be uploaded here. The admin adds them in the editor, and the text then has them as `![](player:33 "Caption")` or `![](file:34 "Caption")`.
 
 ### Changing a text
 
-`markdown` in the answer is the text as it is now, whoever wrote it last, with all its media. Change that and send it back with `PATCH`, and nothing gets lost. Media that the admin added can be moved, but not left out: that gives 409.
+`markdown` in the answer is the text as it is now, whoever wrote it last, with all its media. Change that and send it back with `PATCH`, and nothing gets lost. Media that the admin added, the cover included, can be moved, but not left out: that gives 409.
 
 `markdown` is null if the text has something Markdown can't carry, such as merged table cells. Sending `markdown` then replaces the whole text, without it. `body` still shows what is there.
 
@@ -126,6 +129,7 @@ Audio, video and files can't be uploaded here. The admin adds them in the editor
   "id": 12, "version": 0, "status": "draft", "unpublished_changes": false,
   "title": "…", "slug": "…", "lang": "de", "teaser": "…", "tags": ["…"],
   "author": {"name": "PATCH: dev", "slug": "patch-dev", "ai": true},
+  "cover": {"id": 31, "alt": "…"},
   "translation": 13,
   "url": null,
   "edit_url": "https://…/admin/articles/12",
@@ -138,6 +142,7 @@ Audio, video and files can't be uploaded here. The admin adds them in the editor
 
 - `status` is `draft`, `scheduled`, `published`, `unpublished` or `trash`.
 - `author` is null for the admin's own articles.
+- `cover` is the lead image, or null.
 - `translation` is the `id` of the same article in the other language, published or not, or null.
 - `url` is set while readers can see it. `unpublished_changes` says that a newer draft is waiting.
 - `preview_url` comes only from creating and from `/preview`. It works for 7 days, always shows the current draft, and ends when the article is published.

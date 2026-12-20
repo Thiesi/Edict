@@ -33,7 +33,7 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final readonly class ArticleApiController
 {
-    private const FIELDS = ['title', 'markdown', 'teaser', 'lang', 'slug', 'tags', 'translation'];
+    private const FIELDS = ['title', 'markdown', 'teaser', 'lang', 'slug', 'tags', 'cover', 'translation'];
     private const LIST_LIMIT = 100;
 
     public function __construct(
@@ -89,10 +89,7 @@ final readonly class ArticleApiController
         if ($translation !== null && ($problem = $this->translationProblem($token, null, $input->lang, $translation)) !== null) {
             $errors['translation'] = $problem;
         }
-        $problem = $this->images->problem(Body::decode($input->body), [], $token->authorId);
-        if ($problem !== null) {
-            $errors['markdown'] ??= $problem;
-        }
+        $errors += $this->mediaProblems($token, $data, $input, null);
         if ($errors !== []) {
             return self::invalid($response, $errors);
         }
@@ -151,19 +148,15 @@ final readonly class ArticleApiController
             $errors['slug'] ??= 'That address is already in use.';
         }
         $token = self::token($request);
-        if (array_key_exists('markdown', $data) && !isset($errors['markdown'])) {
-            [$before, $after] = [Body::decode($current->body), Body::decode($input->body)];
-            $lost = $this->images->lost($after, $before, $token->authorId);
+        if ($errors === []) {
+            $lost = $this->images->lost(self::withCover($input), self::withCover($current), $token->authorId);
             if ($lost !== []) {
                 return self::json($response->withStatus(409), [
-                    'error' => 'The text has media from the editor that yours leaves out (' . implode(', ', $lost) . '), and only the admin can remove it. Get the article, and keep it where its “markdown” has it.',
+                    'error' => 'The article has media from the editor that your change leaves out (' . implode(', ', $lost) . '), and only the admin can remove it. Get the article, and keep what its “markdown” and “cover” have.',
                 ]);
             }
-            $problem = $this->images->problem($after, $before, $token->authorId);
-            if ($problem !== null) {
-                $errors['markdown'] = $problem;
-            }
         }
+        $errors += $this->mediaProblems($token, $data, $input, $current);
         $translation = is_int($data['translation'] ?? null) ? $data['translation'] : null;
         $relinks = array_key_exists('translation', $data) && $translation !== $article->translationId;
         if ($relinks && $translation !== null && ($problem = $this->translationProblem($token, $article, $input->lang, $translation)) !== null) {
@@ -283,6 +276,40 @@ final readonly class ArticleApiController
         return $this->article($response, $this->find($request, $args) ?? $article);
     }
 
+    /**
+     * @param array<mixed> $changes the request
+     *
+     * @return array<string, string> messages by field, only for what the request changes
+     */
+    private function mediaProblems(ApiToken $token, array $changes, ArticleInput $input, ?ArticleInput $current): array
+    {
+        $before = $current === null ? [] : self::withCover($current);
+        $problems = [
+            'markdown' => array_key_exists('markdown', $changes) ? $this->images->problem(Body::decode($input->body), $before, $token->authorId) : null,
+            'cover' => array_key_exists('cover', $changes) ? $this->images->problem(['content' => self::cover($input)], $before, $token->authorId) : null,
+        ];
+
+        return array_filter($problems, is_string(...));
+    }
+
+    /**
+     * The text as a document, with the cover as if it were an image in it.
+     *
+     * @return array<string, mixed>
+     */
+    private static function withCover(ArticleInput $input): array
+    {
+        return ['content' => [...self::cover($input), ...Body::decode($input->body)['content']]];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function cover(ArticleInput $input): array
+    {
+        return $input->cover === null ? [] : [['type' => 'image', 'attrs' => ['mediaId' => $input->cover, 'alt' => $input->coverAlt]]];
+    }
+
     private function translationProblem(ApiToken $token, ?Article $article, string $lang, int $otherId): ?string
     {
         $other = $this->articles->findViaApi($otherId, $token->authorId);
@@ -344,6 +371,7 @@ final readonly class ArticleApiController
                 !in_array($name, $known, true) => 'There is no such field here. Known: ' . implode(', ', $known) . '.',
                 $name === 'version' => is_int($value) ? null : 'This is a whole number.',
                 $name === 'tags' => self::tagProblem($value),
+                $name === 'cover' => self::coverProblem($value),
                 $name === 'translation' => $value === null || is_int($value) ? null : 'This is the id of the article in the other language, or null for none.',
                 $name === 'markdown' => is_string($value) && trim($value) !== '' ? null : 'This is the text, as Markdown.',
                 default => is_string($value) ? null : 'This is text.',
@@ -354,6 +382,19 @@ final readonly class ArticleApiController
         }
 
         return $errors;
+    }
+
+    private static function coverProblem(mixed $cover): ?string
+    {
+        $keys = is_array($cover) ? array_keys($cover) : [];
+        sort($keys);
+
+        return match (true) {
+            $cover === null => null,
+            !is_array($cover), $keys !== ['alt', 'id'], !is_int($cover['id']), $cover['id'] < 1, !is_string($cover['alt']) => 'This is {"id": 12, "alt": "What it shows"}, with the id of an uploaded image, or null for none.',
+            trim($cover['alt']) === '' => 'The cover has no description. Say in “alt” what it shows, for readers who can’t see it.',
+            default => null,
+        };
     }
 
     private static function tagProblem(mixed $tags): ?string
@@ -385,6 +426,10 @@ final readonly class ArticleApiController
         if (is_array($changes['tags'] ?? null)) {
             $fields['tags'] = implode(', ', array_filter($changes['tags'], is_string(...)));
         }
+        if (array_key_exists('cover', $changes)) {
+            $fields['cover'] = is_array($changes['cover']) ? ($changes['cover']['id'] ?? null) : null;
+            $fields['coverAlt'] = is_array($changes['cover']) ? ($changes['cover']['alt'] ?? '') : '';
+        }
         if (is_string($changes['markdown'] ?? null)) {
             try {
                 $fields['body'] = Markdown::toBody($changes['markdown']);
@@ -394,7 +439,7 @@ final readonly class ArticleApiController
         }
         $input = ArticleInput::fromArray($fields);
         foreach ($input->errors() as $field => $message) {
-            $errors[$field === 'body' ? 'markdown' : $field] ??= $message;
+            $errors[['body' => 'markdown', 'coverAlt' => 'cover'][$field] ?? $field] ??= $message;
         }
 
         return [$input, $errors];
@@ -444,6 +489,7 @@ final readonly class ArticleApiController
             'teaser' => $input->teaser,
             'tags' => array_column($input->tagList(), 'name'),
             'author' => $article->author === null ? null : ['name' => $article->author->name, 'slug' => $article->author->slug, 'ai' => $article->author->isAi],
+            'cover' => $input->cover === null ? null : ['id' => $input->cover, 'alt' => $input->coverAlt],
             'translation' => $article->translationId,
             'url' => $article->isLive() && $article->deletedAt === null ? $this->config->appUrl . '/' . $article->slug : null,
             'edit_url' => $this->config->appUrl . '/admin/articles/' . $article->id,
