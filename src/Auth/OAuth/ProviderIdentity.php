@@ -10,5 +10,8 @@ final readonly class ProviderIdentity
         public string $provider,
         public string $subject,
         public string $name,
+        // When and how the person signed in there, if the provider says so ("auth_time" and "acr").
+        public ?int $signedInAt = null,
+        public string $strength = '',
     ) {}
 }

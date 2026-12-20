@@ -45,6 +45,7 @@ final readonly class OAuthController
         private LastProviderCookie $lastProvider,
         private StepUp $stepUp,
         private SecurityNotice $notices,
+        private ApiTokenController $apiTokens,
     ) {}
 
     public function showLogin(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -183,6 +184,10 @@ final readonly class OAuthController
             return $this->silentLogIn($provider, $flow, $query, $session, $ip, $response);
         }
 
+        if ($flow->tokenName !== null) {
+            $home = '/admin/tokens';
+        }
+
         $code = self::param($query, 'code');
         if ($code === '') {
             // The person declined at the provider, or the provider reported an error.
@@ -203,6 +208,9 @@ final readonly class OAuthController
             return self::redirect($response, $home . '?notice=provider-error');
         }
 
+        if ($flow->tokenName !== null) {
+            return $this->apiTokens->confirmed($request, $response, $flow, $identity);
+        }
         $response = $this->lastProvider->set($response, $provider->name);
 
         return $flow->linkUserId === null

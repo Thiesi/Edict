@@ -38,6 +38,8 @@ final class Notices
         'admin-email-invalid' => 'That is not a usable email address, so nothing was changed.',
         'passkey-renamed' => 'The passkey was renamed.',
         'passkey-bad-name' => 'Please give the passkey a name of 1 to 64 characters.',
+        'token-wrong-account' => 'That NETWORK XXIII account isn’t the one linked to the admin, so no token was created.',
+        'token-weak-sign-in' => 'No token was created: confirming one needs a new sign-in with a passkey or an authenticator code, not a password alone.',
         'token-revoked' => 'The token was revoked. It no longer works.',
         'admin-moved' => 'The login was added. It belonged to a reader account until now; that account lost it, and was deleted if it had no other login.',
         'confirm-delete' => 'Please tick the box to confirm the deletion.',
