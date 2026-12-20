@@ -76,8 +76,9 @@ test('writes code blocks, which readers see in colour and can copy', async ({ pa
     }
     const copy = page.locator('.code-copy');
     await copy.nth(1).click();
-    await expect(copy.nth(1)).toHaveText('Copied');
-    await expect(copy.nth(1)).toHaveText('Copy');
+    // In the article's language, which is German unless chosen otherwise.
+    await expect(copy.nth(1)).toHaveText('Kopiert');
+    await expect(copy.nth(1)).toHaveText('Kopieren');
     // Windows puts its own line ends on the clipboard.
     expect((await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', '')).toBe('line <one>\nline two');
 
