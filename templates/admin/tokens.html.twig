@@ -1,0 +1,54 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% set section = 'tokens' %}
+
+{% block title %}API tokens · Edict{% endblock %}
+
+{% block main %}
+    <header class="page-head">
+        <h1>API tokens</h1>
+    </header>
+    <p class="page-lede">A token lets a program write articles here. It reaches only the articles made through the API: not your own, no pages, no settings.</p>
+    {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+
+    {% if new_token %}
+        <section class="panel" aria-labelledby="new-heading">
+            <h2 id="new-heading">Your new token: {{ new_name }}</h2>
+            <p role="status">Copy it now. It isn’t stored, so it can’t be shown again.</p>
+            <p class="field"><label>Token <input value="{{ new_token }}" readonly autocomplete="off" spellcheck="false"></label></p>
+            <p>Keep it in a file outside any repository, and out of chats.</p>
+        </section>
+    {% endif %}
+
+    {% if tokens %}
+        <ul class="key-list">
+            {% for token in tokens %}
+                <li class="panel">
+                    <p class="key-line">{{ token.name }}: {{ token.may_publish ? 'may write and publish' : 'may write drafts only' }}. Created {{ token.created }}, {{ token.expired ? 'expired' : 'expires' }} {{ token.expires }}, {{ token.last_used ? 'last used ' ~ token.last_used : 'never used' }}.</p>
+                    <div class="actions">
+                        <form method="post" action="/admin/tokens/{{ token.id }}/revoke">
+                            <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+                            <button class="button-small button-danger" type="submit">Revoke<span class="visually-hidden"> {{ token.name }}</span></button>
+                        </form>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="empty">No API tokens yet.</p>
+    {% endif %}
+
+    <section class="panel" aria-labelledby="add-heading">
+        <h2 id="add-heading">Create a token</h2>
+        <p>This needs your password and authenticator code. A token works for {{ days }} days, or until you revoke it.</p>
+        {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
+        <form method="post" action="/admin/tokens" novalidate>
+            <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+            <p class="field"><label>Name <input name="name" value="{{ name }}" maxlength="64" placeholder="e.g. Main-site session" required></label></p>
+            <p><label class="check"><input type="checkbox" name="may_publish" value="yes"{% if may_publish %} checked{% endif %}> It may publish and unpublish. Without this it writes drafts, and you publish them in the editor.</label></p>
+            <p class="field"><label>Password <input name="password" type="password" autocomplete="current-password" required></label></p>
+            <p class="field"><label>Authenticator code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label></p>
+            <p class="actions"><button class="button-primary" type="submit">Create token</button></p>
+        </form>
+    </section>
+{% endblock %}

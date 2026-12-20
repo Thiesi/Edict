@@ -11,7 +11,8 @@ use Edict\Site\Settings;
 
 /**
  * Tells the sovereign when the way into the admin account changes: a login or
- * passkey added or removed, the notification address changed, a reset. Written
+ * passkey added or removed, an API token created or revoked, the notification
+ * address changed, a reset. Written
  * to the PHP error log at once, and mailed by the worker, whatever the comment
  * alert setting says.
  */
@@ -67,8 +68,8 @@ final readonly class SecurityNotice
                 '',
                 'If that was you, there is nothing to do.',
                 'If it wasn\'t, run "bin/edict admin:reset" on the host at once: it sets a new',
-                'password and authenticator secret, removes all passkeys and ends every admin',
-                'session. Then check the logins on ' . $this->config->appUrl . '/account.',
+                'password and authenticator secret, removes all passkeys and API tokens and ends',
+                'every admin session. Then check the logins on ' . $this->config->appUrl . '/account.',
                 '',
                 '-- ',
                 'Sent by Edict on ' . $host . ' for every change to how the admin signs in.',

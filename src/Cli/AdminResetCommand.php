@@ -30,9 +30,9 @@ final class AdminResetCommand extends Command
 
         $password = CredentialPrompt::newPassword($helper, $input, $output);
         $result = $this->services->get(AdminAccount::class)->reset($password);
-        $this->services->get(SecurityNotice::class)->record('The admin password and authenticator were reset on the command line; all passkeys were removed and all admin sessions ended');
+        $this->services->get(SecurityNotice::class)->record('The admin password and authenticator were reset on the command line; all passkeys and API tokens were removed and all admin sessions ended');
 
-        $output->writeln("Credentials for '{$result['username']}' reset; all passkeys removed and all admin sessions ended.");
+        $output->writeln("Credentials for '{$result['username']}' reset; all passkeys and API tokens removed and all admin sessions ended.");
         CredentialPrompt::showTotp($output, $result['secret'], $result['username']);
 
         return self::SUCCESS;

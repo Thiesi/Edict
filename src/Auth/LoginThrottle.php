@@ -104,6 +104,19 @@ final readonly class LoginThrottle
         $this->record($this->ipBucket('preview-ip', $ip));
     }
 
+    /**
+     * API tokens that don't work, per client. Its own bucket too.
+     */
+    public function isApiBlocked(string $ip): bool
+    {
+        return $this->failures($this->ipBucket('api-ip', $ip)) >= self::MAX_OTHER_PER_IP;
+    }
+
+    public function recordApiFailure(string $ip): void
+    {
+        $this->record($this->ipBucket('api-ip', $ip));
+    }
+
     private function ipBucket(string $kind, string $ip): string
     {
         return $this->bucket($kind, self::network($ip));

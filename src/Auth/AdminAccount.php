@@ -63,8 +63,8 @@ final readonly class AdminAccount
     }
 
     /**
-     * Sets a new password and TOTP secret, removes all passkeys, ends all admin
-     * sessions and lifts any throttle on the username. A reset means something was
+     * Sets a new password and TOTP secret, removes all passkeys and API tokens, ends all
+     * admin sessions and lifts any throttle on the username. A reset means something was
      * lost or stolen, so every way in that could be affected goes.
      *
      * @return array{username: string, secret: string} the raw TOTP secret is shown exactly once
@@ -89,6 +89,7 @@ final readonly class AdminAccount
 
             $this->pdo->prepare('DELETE FROM session WHERE user_id = ?')->execute([Row::int($row, 'user_id')]);
             $this->pdo->prepare('DELETE FROM passkey WHERE user_id = ?')->execute([Row::int($row, 'user_id')]);
+            $this->pdo->prepare('DELETE FROM api_token WHERE user_id = ?')->execute([Row::int($row, 'user_id')]);
             $this->throttle->clearUsername(Row::str($row, 'username'));
             $this->pdo->commit();
         } catch (\Throwable $e) {

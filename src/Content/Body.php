@@ -169,6 +169,15 @@ final class Body
     }
 
     /**
+     * Whether clean() keeps a link to this address. Text that isn't typed in the editor
+     * asks first, so that a link is refused rather than silently dropped.
+     */
+    public static function canLinkTo(string $href): bool
+    {
+        return self::safeHref($href) !== null;
+    }
+
+    /**
      * @param array<mixed> $parent
      *
      * @return list<array<string, mixed>>
