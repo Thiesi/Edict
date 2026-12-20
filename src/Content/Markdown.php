@@ -89,7 +89,7 @@ final class Markdown
         return match (true) {
             $node instanceof Paragraph => self::node('paragraph', self::inline($node, [])),
             $node instanceof Heading => self::heading($node),
-            $node instanceof BlockQuote => self::node('blockquote', self::atLeastAParagraph(self::blocks($node))),
+            $node instanceof BlockQuote => self::quote($node),
             $node instanceof ListBlock => self::listBlock($node),
             $node instanceof FencedCode => self::code($node->getLiteral(), strtolower($node->getInfoWords()[0] ?? '')),
             $node instanceof IndentedCode => self::code($node->getLiteral(), ''),
@@ -113,6 +113,27 @@ final class Markdown
         }
 
         return self::node('heading', self::inline($node, []), ['level' => $level]);
+    }
+
+    /**
+     * A last paragraph that starts with a dash says where the quote is from. With a link or
+     * other formatting it stays text, because a source has none.
+     *
+     * @return array<string, mixed>
+     */
+    private static function quote(BlockQuote $node): array
+    {
+        $blocks = self::blocks($node);
+        $last = count($blocks) > 1 ? $blocks[count($blocks) - 1] : [];
+        $content = ($last['type'] ?? null) === 'paragraph' && is_array($last['content'] ?? null) ? $last['content'] : [];
+        $only = count($content) === 1 && is_array($content[0]) && !isset($content[0]['marks']) ? ($content[0]['text'] ?? null) : null;
+        if (is_string($only) && mb_strlen($only) <= Body::MAX_SHORT_TEXT && preg_match('/^(?:—|–|―|--)\s*(\S.*)$/uD', $only, $source) === 1) {
+            array_pop($blocks);
+
+            return self::node('blockquote', $blocks, ['source' => $source[1]]);
+        }
+
+        return self::node('blockquote', self::atLeastAParagraph($blocks));
     }
 
     /**

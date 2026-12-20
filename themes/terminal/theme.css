@@ -387,29 +387,18 @@ video {
     color: var(--bg);
 }
 
-/* A quote hangs behind its sign. */
-blockquote {
-    position: relative;
-    padding-left: 2ch;
-    border-left: 0;
-    color: var(--fg);
-}
-
-blockquote::before {
-    position: absolute;
-    top: 0.25rem;
-    left: 0;
-    color: var(--muted);
-    content: '>';
-    content: '>' / '';
-}
-
-blockquote > :first-child {
-    margin-top: 0;
-}
-
 pre {
     border: 1px dashed var(--border);
+}
+
+/* Solid where code is dashed, so the two are told apart at a glance. */
+.quote {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+}
+
+.quote::before {
+    text-shadow: var(--glow);
 }
 
 hr {

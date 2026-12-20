@@ -201,11 +201,66 @@ pre {
     background: var(--surface);
 }
 
-blockquote {
-    margin: 1.5rem 0;
-    padding: 0.25rem 0 0.25rem 1rem;
-    border-left: 4px solid var(--border);
-    color: var(--muted);
+/* A quote: a box with a large opening mark, in the article's language, and the source
+   below. The mark is drawn, so it is written twice: plainly, then with an empty
+   alternative text, so that screen readers don't read it aloud. */
+.quote {
+    --quote-mark: '“';
+    --quote-mark-top: 0.05em;
+    position: relative;
+    margin: var(--space-6) 0;
+    padding: var(--space-4) var(--space-5) var(--space-4) 3.75rem;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+/* The German mark stands on the first line instead of hanging from the top. */
+.quote:lang(de) {
+    --quote-mark: '„';
+    --quote-mark-top: -0.28em;
+}
+
+.quote::before {
+    content: var(--quote-mark);
+    content: var(--quote-mark) / '';
+    position: absolute;
+    top: var(--quote-mark-top);
+    left: 0.9rem;
+    color: var(--accent);
+    font-family: var(--font-heading);
+    font-size: 4rem;
+    font-style: normal;
+    line-height: 1;
+}
+
+.quote blockquote {
+    margin: 0;
+}
+
+.quote blockquote > :first-child {
+    margin-top: 0;
+}
+
+.quote blockquote > :last-child {
+    margin-bottom: 0;
+}
+
+.quote > figcaption {
+    margin-top: var(--space-3);
+    text-align: left;
+}
+
+.quote > figcaption::before {
+    content: '— ';
+    content: '— ' / '';
+}
+
+/* A quote within a quote. */
+.quote .quote {
+    margin: var(--space-4) 0;
+    background: var(--bg);
 }
 
 table {
@@ -1888,7 +1943,6 @@ mark {
 
     figure,
     pre,
-    blockquote,
     table,
     .comment-body {
         break-inside: avoid;

@@ -57,6 +57,16 @@ CommonMark, plus tables, `~~strikethrough~~` and bare web addresses as links. Th
 
 Name a code block's language after the opening fence, such as ` ```php `, and readers see it in colour. The languages are in `frontend/code/languages.js`, and usual short names such as `js` or `sh` work too. Any other name is kept and shown, without colours.
 
+Readers see a quote in a box with a quotation mark, so leave out marks of your own around it. To say who said it or where it is from, end the quote with a paragraph of its own that starts with a dash:
+
+```markdown
+> The medium is the message.
+>
+> — Marshall McLuhan
+```
+
+The source is plain text of up to 500 characters. With a link or other formatting, the paragraph stays part of the quote.
+
 Table alignment isn't kept. Code carries no other formatting, and inside a link it becomes plain link text.
 
 ### The answer

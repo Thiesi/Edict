@@ -31,11 +31,20 @@ final class MarkdownTest extends TestCase
         yield 'numbers from 3' => ["3. a\n4. b", "<ol start=\"3\">\n<li><p>a</p>\n</li>\n<li><p>b</p>\n</li>\n</ol>\n"];
         yield 'nested list' => ["- a\n  - b", "<ul>\n<li><p>a</p>\n<ul>\n<li><p>b</p>\n</li>\n</ul>\n</li>\n</ul>\n"];
         yield 'list item without a paragraph gets one' => ['- ## a', "<ul>\n<li><p></p>\n<h2>a</h2>\n</li>\n</ul>\n"];
-        yield 'quote' => ['> a', "<blockquote>\n<p>a</p>\n</blockquote>\n"];
+        yield 'quote' => ['> a', self::quote('<p>a</p>')];
+        yield 'a source with formatting stays text' => ["> a\n>\n> — B, *C*? No: plain", self::quote("<p>a</p>\n<p>— B, <em>C</em>? No: plain</p>")];
+        yield 'quote from someone' => ["> a\n>\n> b\n>\n> -- Ada & Co.", self::quote("<p>a</p>\n<p>b</p>", 'Ada &amp; Co.')];
+        yield 'a lone dash is no source' => ["> a\n>\n> —", self::quote("<p>a</p>\n<p>—</p>")];
+        yield 'a quote of one paragraph has no source' => ['> — a', self::quote('<p>— a</p>')];
         yield 'rule' => ["a\n\n---\n\nb", "<p>a</p>\n<hr>\n<p>b</p>\n"];
         yield 'code block' => ["```PHP\n<b>\n\n\$x\n```", "<pre><code class=\"language-php\">&lt;b&gt;\n\n\$x</code></pre>\n"];
         yield 'table' => ["| a | b |\n|---|---|\n| **c** | |", "<table><tbody>\n<tr><th><p>a</p>\n</th><th><p>b</p>\n</th></tr>\n<tr><td><p><strong>c</strong></p>\n</td><td><p></p>\n</td></tr>\n</tbody></table>\n"];
         yield 'escapes and entities' => ['5 \* 3 &amp; 2 < 4', "<p>5 * 3 &amp; 2 &lt; 4</p>\n"];
+    }
+
+    private static function quote(string $text, ?string $source = null): string
+    {
+        return "<figure class=\"quote\">\n<blockquote>\n$text\n</blockquote>\n" . ($source === null ? '' : "<figcaption>$source</figcaption>\n") . "</figure>\n";
     }
 
     #[DataProvider('supported')]

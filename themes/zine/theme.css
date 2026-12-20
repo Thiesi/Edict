@@ -198,12 +198,17 @@ a {
     font-weight: 700;
 }
 
-blockquote {
-    border-left: 8px solid var(--accent);
-    color: var(--fg);
-    font-family: var(--font-heading);
-    font-size: 1.5rem;
-    line-height: 1.2;
+/* A heavy frame that throws a hard shadow. */
+.quote {
+    border: 3px solid var(--border);
+    background: var(--bg);
+    box-shadow: 6px 6px 0 var(--accent);
+}
+
+.quote blockquote {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.35;
 }
 
 .file-card,
@@ -340,7 +345,7 @@ td {
 
 /* On wide screens the margin on the right is there to be used: quotes and galleries lean into it. */
 @media (min-width: 64rem) {
-    article > blockquote,
+    article > .quote,
     article > .media-gallery {
         margin-right: -8rem;
     }
