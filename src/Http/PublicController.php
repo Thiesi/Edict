@@ -191,6 +191,7 @@ final readonly class PublicController
             'session' => $session,
             'banned' => $session !== null && $this->votes->isBanned($session->userId),
             'csrf_field' => CsrfMiddleware::FIELD,
+            'translation' => $this->articles->publicTranslation($article),
             'neighbours' => $this->articles->neighbours($article),
             'related' => $this->articles->related($article, self::RELATED),
             'comments' => $isArticle ? [

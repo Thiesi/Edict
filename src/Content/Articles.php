@@ -29,7 +29,7 @@ final readonly class Articles
         EXTRACT(EPOCH FROM a.published_at)::bigint AS published_at,
         EXTRACT(EPOCH FROM a.updated_at)::bigint AS updated_at,
         EXTRACT(EPOCH FROM a.deleted_at)::bigint AS deleted_at,
-        EXTRACT(EPOCH FROM a.revised_at)::bigint AS revised_at, a.reading_minutes,
+        EXTRACT(EPOCH FROM a.revised_at)::bigint AS revised_at, a.reading_minutes, a.translation_id,
         (SELECT json_build_object('id', w.id, 'slug', w.slug, 'name', w.name, 'bio', w.bio, 'is_ai', w.is_ai)::text
          FROM author w WHERE w.id = a.author_id) AS author,
         (SELECT coalesce(json_agg(json_build_object('slug', t.slug, 'name', t.name) ORDER BY t.name), '[]')::text
@@ -247,6 +247,7 @@ final readonly class Articles
                 'deleted_at' => $article->deletedAt === null ? null : gmdate(DATE_ATOM, $article->deletedAt),
                 'comments_mode' => Row::str($row, 'comments_mode'),
                 'author' => $article->author?->slug,
+                'translation' => $article->translationId,
                 'old_slugs' => is_array($oldSlugs) ? array_values(array_filter($oldSlugs, is_string(...))) : [],
                 'draft' => $article->draftJson === null ? null : json_decode($article->draftJson, true),
             ];
@@ -376,8 +377,23 @@ final readonly class Articles
     }
 
     /**
+     * The same article or page in the other language, if readers can open it.
+     */
+    public function publicTranslation(Article $article): ?Article
+    {
+        if ($article->translationId === null) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare('SELECT ' . self::COLUMNS . ' FROM article a WHERE a.id = ? AND a.lang <> ? AND ' . self::PUBLIC_WHERE);
+        $stmt->execute([$article->translationId, $article->lang, $this->clock->now()]);
+
+        return $this->one($stmt);
+    }
+
+    /**
      * The public articles just before and after this one by publish date, across all
-     * languages, for "previous" and "next" under it. Pages have none.
+     * languages, for "previous" and "next" under it. Its own translation isn't another
+     * article, so it is passed over. Pages have none.
      *
      * @return array{previous: Article|null, next: Article|null}
      */
@@ -391,10 +407,10 @@ final readonly class Articles
             [$compare, $order] = $direction === 'older' ? ['<', 'DESC'] : ['>', 'ASC'];
             $stmt = $this->pdo->prepare(
                 'SELECT ' . self::COLUMNS . ' FROM article a WHERE ' . self::LISTED . self::PUBLIC_WHERE . "
-                 AND (a.published_at, a.id) $compare (SELECT b.published_at, b.id FROM article b WHERE b.id = ?)
+                 AND (a.published_at, a.id) $compare (SELECT b.published_at, b.id FROM article b WHERE b.id = ?) AND a.id IS DISTINCT FROM ?::bigint
                  ORDER BY a.published_at $order, a.id $order LIMIT 1",
             );
-            $stmt->execute([$this->clock->now(), $article->id]);
+            $stmt->execute([$this->clock->now(), $article->id, $article->translationId]);
 
             return $this->one($stmt);
         };
@@ -404,7 +420,7 @@ final readonly class Articles
 
     /**
      * Public articles sharing the most tags with this one, newest first among equals.
-     * None without a shared tag: no guessing from the text.
+     * None without a shared tag: no guessing from the text. Not its own translation either.
      *
      * @return list<Article>
      */
@@ -418,12 +434,12 @@ final readonly class Articles
              JOIN (
                  SELECT x.article_id, count(*) AS shared FROM article_tag x
                  JOIN article_tag mine ON mine.tag_id = x.tag_id AND mine.article_id = ?
-                 WHERE x.article_id <> ? GROUP BY x.article_id
+                 WHERE x.article_id <> ? AND x.article_id IS DISTINCT FROM ?::bigint GROUP BY x.article_id
              ) s ON s.article_id = a.id
              WHERE ' . self::LISTED . self::PUBLIC_WHERE . '
              ORDER BY s.shared DESC, a.published_at DESC, a.id DESC LIMIT ?',
         );
-        $stmt->execute([$article->id, $article->id, $this->clock->now(), $limit]);
+        $stmt->execute([$article->id, $article->id, $article->translationId, $this->clock->now(), $limit]);
 
         return $this->all($stmt);
     }
@@ -998,6 +1014,7 @@ final readonly class Articles
             $status === 'published' && $publishedAt !== null && $publishedAt > $this->clock->now(),
             Row::int($row, 'reading_minutes'),
             is_array($author) ? Authors::hydrate($author) : null,
+            Row::intOrNull($row, 'translation_id'),
         );
     }
 

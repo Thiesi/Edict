@@ -17,6 +17,7 @@ use Edict\Content\PreviewLinks;
 use Edict\Content\Slugs;
 use Edict\Content\SlugTaken;
 use Edict\Content\StaleDraft;
+use Edict\Content\Translations;
 use Edict\Http\Middleware\RequireApiToken;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -30,13 +31,14 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final readonly class ArticleApiController
 {
-    private const FIELDS = ['title', 'markdown', 'teaser', 'lang', 'slug', 'tags'];
+    private const FIELDS = ['title', 'markdown', 'teaser', 'lang', 'slug', 'tags', 'translation'];
     private const LIST_LIMIT = 100;
 
     public function __construct(
         private Articles $articles,
         private PreviewLinks $previewLinks,
         private Config $config,
+        private Translations $translations,
     ) {}
 
     public function index(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -78,12 +80,16 @@ final readonly class ArticleApiController
                 return self::invalid($response, ['slug' => 'No address can be made from this title. Please send a slug.']);
             }
         }
+        $token = self::token($request);
         [$input, $errors] = self::input([], $data);
+        $translation = is_int($data['translation'] ?? null) ? $data['translation'] : null;
+        if ($translation !== null && ($problem = $this->translationProblem($token, null, $input->lang, $translation)) !== null) {
+            $errors['translation'] = $problem;
+        }
         if ($errors !== []) {
             return self::invalid($response, $errors);
         }
 
-        $token = self::token($request);
         $existing = $this->articles->idViaApiBySlug($input->slug, $token->authorId);
         if ($existing !== null) {
             return self::json($response->withStatus(409), [
@@ -95,6 +101,10 @@ final readonly class ArticleApiController
             $id = $this->articles->createViaApi($input, $token->writer(), $token->authorId);
         } catch (SlugTaken) {
             return self::json($response->withStatus(409), ['error' => 'The address “' . $input->slug . '” is already in use. Please send another slug.']);
+        }
+        if ($translation !== null) {
+            // Taken by another request a moment ago: the answer then says that it has none.
+            $this->translations->link($id, $translation);
         }
         $article = $this->articles->findViaApi($id, $token->authorId) ?? throw new \LogicException('The new article is gone');
 
@@ -138,14 +148,29 @@ final readonly class ArticleApiController
         if ($input->slug !== '' && !$this->articles->canUseSlug($input->slug, $article->id)) {
             $errors['slug'] ??= 'That address is already in use.';
         }
+        $token = self::token($request);
+        $translation = is_int($data['translation'] ?? null) ? $data['translation'] : null;
+        $relinks = array_key_exists('translation', $data) && $translation !== $article->translationId;
+        if ($relinks && $translation !== null && ($problem = $this->translationProblem($token, $article, $input->lang, $translation)) !== null) {
+            $errors['translation'] = $problem;
+        }
         if ($errors !== []) {
             return self::invalid($response, $errors);
         }
+        if ($relinks && !$token->mayPublish && $this->readersWouldSee($article, $translation)) {
+            return self::json($response->withStatus(403), ['error' => 'Readers would see this change at once, because both articles are published, and this token may only write drafts. The admin can set the translation in the editor.']);
+        }
 
-        // Without a version it works only if this token wrote the draft last.
-        $version = is_int($data['version'] ?? null) ? $data['version'] : -1;
-        if ($this->articles->saveDraft($article->id, $version, self::token($request)->writer(), $input->toJson()) === null) {
-            return self::conflict($response);
+        // The translation is no part of the draft: alone, it needs no new version.
+        if (!array_key_exists('translation', $data) || array_diff(array_keys($data), ['translation', 'version']) !== []) {
+            // Without a version it works only if this token wrote the draft last.
+            $version = is_int($data['version'] ?? null) ? $data['version'] : -1;
+            if ($this->articles->saveDraft($article->id, $version, $token->writer(), $input->toJson()) === null) {
+                return self::conflict($response);
+            }
+        }
+        if ($relinks && !$this->translations->link($article->id, $translation)) {
+            return self::invalid($response, ['translation' => 'That one is already the translation of another.']);
         }
 
         return $this->article($response, $this->find($request, $args) ?? $article);
@@ -243,6 +268,30 @@ final readonly class ArticleApiController
         return $this->article($response, $this->find($request, $args) ?? $article);
     }
 
+    private function translationProblem(ApiToken $token, ?Article $article, string $lang, int $otherId): ?string
+    {
+        $other = $this->articles->findViaApi($otherId, $token->authorId);
+
+        return $other === null ? 'There is no such article among those this token can reach.' : Translations::problem($article, 'article', $lang, $other);
+    }
+
+    /**
+     * Whether a link between two published articles would come or go.
+     */
+    private function readersWouldSee(Article $article, ?int $translation): bool
+    {
+        if (!$article->isPublished()) {
+            return false;
+        }
+        foreach ([$article->translationId, $translation] as $id) {
+            if ($id !== null && $this->articles->find($id)?->isPublished() === true) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * @param array<string, string> $args
      */
@@ -280,6 +329,7 @@ final readonly class ArticleApiController
                 !in_array($name, $known, true) => 'There is no such field here. Known: ' . implode(', ', $known) . '.',
                 $name === 'version' => is_int($value) ? null : 'This is a whole number.',
                 $name === 'tags' => self::tagProblem($value),
+                $name === 'translation' => $value === null || is_int($value) ? null : 'This is the id of the article in the other language, or null for none.',
                 $name === 'markdown' => is_string($value) && trim($value) !== '' ? null : 'This is the text, as Markdown.',
                 default => is_string($value) ? null : 'This is text.',
             };
@@ -377,6 +427,7 @@ final readonly class ArticleApiController
             'teaser' => $input->teaser,
             'tags' => array_column($input->tagList(), 'name'),
             'author' => $article->author === null ? null : ['name' => $article->author->name, 'slug' => $article->author->slug, 'ai' => $article->author->isAi],
+            'translation' => $article->translationId,
             'url' => $article->isLive() && $article->deletedAt === null ? $this->config->appUrl . '/' . $article->slug : null,
             'edit_url' => $this->config->appUrl . '/admin/articles/' . $article->id,
             'published_at' => $article->publishedAt === null ? null : ArticleDate::iso($article->publishedAt),

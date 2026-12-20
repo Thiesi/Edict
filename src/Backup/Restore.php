@@ -28,7 +28,7 @@ use Edict\Site\Settings;
  * worker then makes their thumbnails and other versions again.
  *
  * @phpstan-type MediaRow array{id: int, sha256: string, kind: string, extension: string, bytes: int, name: string, width: int|null, height: int|null, created: int, poster: float|null}
- * @phpstan-type ArticleRow array{id: int, kind: string, status: string, slug: string, lang: string, title: string, teaser: string, body: string, tags: list<string>, cover: int|null, coverAlt: string, published: int|null, revised: int|null, updated: int, created: int, deleted: int|null, comments: string, oldSlugs: list<string>, draft: string|null, author: string|null}
+ * @phpstan-type ArticleRow array{id: int, kind: string, status: string, slug: string, lang: string, title: string, teaser: string, body: string, tags: list<string>, cover: int|null, coverAlt: string, published: int|null, revised: int|null, updated: int, created: int, deleted: int|null, comments: string, oldSlugs: list<string>, draft: string|null, author: string|null, translation: int|null}
  * @phpstan-type AuthorRow array{slug: string, name: string, bio: string, ai: bool}
  */
 final readonly class Restore
@@ -108,6 +108,12 @@ final readonly class Restore
                 throw new RestoreRefused("Article {$row['id']} (\"{$row['slug']}\") has an author who isn't in the export.");
             }
         }
+        $translations = array_column($articles, 'translation', 'id');
+        foreach ($translations as $id => $other) {
+            if ($other !== null && ($other === $id || ($translations[$other] ?? null) !== $id)) {
+                throw new RestoreRefused("Article $id has a translation that doesn't point back to it.");
+            }
+        }
         $settings = null;
         if ($version >= 2) {
             $settings = $data['settings'] ?? null;
@@ -140,7 +146,7 @@ final readonly class Restore
             throw new RestoreRefused('This is not an Edict export: its format is unknown.');
         }
         $version = $data['version'] ?? null;
-        if ($version !== 2 && $version !== 3) {
+        if (!is_int($version) || $version < 2 || $version > Export::VERSION) {
             $shown = is_int($version) || is_string($version) ? (string) $version : 'missing';
 
             throw new RestoreRefused("This export has version $shown, which this release of Edict can't read. It reads versions 1 to " . Export::VERSION . '.');
@@ -365,6 +371,10 @@ final readonly class Restore
         if ($author !== null && !is_string($author)) {
             throw new RestoreRefused("$where has an invalid author.");
         }
+        $translation = $raw['translation'] ?? null;
+        if ($translation !== null && !is_int($translation)) {
+            throw new RestoreRefused("$where has an invalid translation.");
+        }
         $comments = self::oneOf($raw['comments_mode'] ?? 'site', self::COMMENT_MODES, "$where has an unknown comment setting.");
 
         $updated = self::time($raw['updated_at'] ?? null, "$where: updated_at") ?? throw new RestoreRefused("$where has no updated_at.");
@@ -396,6 +406,7 @@ final readonly class Restore
             'oldSlugs' => $oldSlugs,
             'draft' => $draftJson,
             'author' => $author,
+            'translation' => $translation,
         ];
     }
 
@@ -594,6 +605,14 @@ final readonly class Restore
                 if ($draft->cover !== null) {
                     $referenced[] = $draft->cover;
                 }
+            }
+        }
+
+        // Once all are there, as each points at the other.
+        $translate = $this->pdo->prepare('UPDATE article SET translation_id = ? WHERE id = ?');
+        foreach ($articles as $row) {
+            if ($row['translation'] !== null) {
+                $translate->execute([$row['translation'], $row['id']]);
             }
         }
 

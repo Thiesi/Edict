@@ -11,6 +11,7 @@
     locale: article.lang == 'de' ? 'de_DE' : 'en_GB',
     image: preview ? null : share_image(article),
     image_alt: article.coverAlt,
+    languages: translation|default(null) and not preview ? {(article.lang): article.slug, (translation.lang): translation.slug} : null,
     robots: shared_preview ? 'noindex, nofollow' : (preview ? 'noindex' : null),
 }|filter(v => v is not null) %}
 
@@ -28,9 +29,13 @@
     <main>
         <article lang="{{ article.lang }}">
             <h1>{{ article.title }}</h1>
-            {# A preview has no date yet, but says whose it is. #}
-            {% if article.kind == 'article' and (article.publishedAt or article.author) %}
+            {# A preview has no date yet, but says whose it is. The link to the translation is in
+               the other language's own words, for whoever is looking for it. #}
+            {% set translation = translation|default(null) %}
+            {% set has_meta = article.kind == 'article' and (article.publishedAt or article.author) %}
+            {% if has_meta or translation %}
                 <p class="article-meta">
+                    {% if has_meta %}
                     {% if article.author %}{% include 'public/_byline.html.twig' with {link: article.isLive} %}{% if article.publishedAt %} · {% endif %}{% endif %}
                     {% if article.publishedAt %}
                     <time datetime="{{ article.publishedAt|article_iso }}">{{ article.publishedAt|article_date(article.lang) }}</time>
@@ -39,6 +44,8 @@
                         · <span class="updated">{{ article.lang == 'de' ? 'Aktualisiert am' : 'Updated on' }} <time datetime="{{ article.revisedAt|article_iso }}">{{ article.revisedAt|article_date(article.lang) }}</time></span>
                     {% endif %}
                     {% endif %}
+                    {% endif %}
+                    {% if translation %}{% if has_meta %}· {% endif %}<a href="/{{ translation.slug }}" hreflang="{{ translation.lang }}" lang="{{ translation.lang }}" rel="alternate">{{ translation.lang == 'de' ? 'Auf Deutsch lesen' : 'Read in English' }}</a>{% endif %}
                 </p>
             {% endif %}
             {% if is_admin|default(false) and not preview|default(false) %}

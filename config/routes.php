@@ -113,6 +113,7 @@ return static function (App $app): void {
         $group->post('/articles/{id:[0-9]+}/preview-link/stop', [PreviewLinkController::class, 'stop']);
         $group->post('/articles/{id:[0-9]+}/publish', [ArticleAdminController::class, 'publish']);
         $group->post('/articles/{id:[0-9]+}/unpublish', [ArticleAdminController::class, 'unpublish']);
+        $group->post('/articles/{id:[0-9]+}/translation', [ArticleAdminController::class, 'translation']);
         $group->post('/articles/{id:[0-9]+}/trash', [ArticleAdminController::class, 'trash']);
         $group->post('/articles/{id:[0-9]+}/restore', [ArticleAdminController::class, 'restore']);
         $group->post('/articles/{id:[0-9]+}/delete', [ArticleAdminController::class, 'delete']);

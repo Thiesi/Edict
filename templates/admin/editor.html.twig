@@ -126,6 +126,19 @@
                     <option value="en"{% if input.lang == 'en' %} selected{% endif %}>English</option>
                 </select>
             </p>
+            {% if not article.deletedAt %}
+                <p>
+                    <label for="translation">Translation</label>
+                    <select id="translation" aria-describedby="translation-help translation-status">
+                        <option value="">None</option>
+                        {% for item in translations %}
+                            <option value="{{ item.id }}" data-lang="{{ item.lang }}"{% if item.id == article.translationId %} selected{% endif %}>{{ item.title }}{% if not item.live %} (not published){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                    <small id="translation-help">The same {{ article.kind }} in the other language. While both are published, readers find a link from each to the other. It counts at once, without publishing.</small>
+                    <small id="translation-status" class="editor-share-status" role="status"></small>
+                </p>
+            {% endif %}
             {% if article.kind == 'article' %}
                 <p>
                     <label for="tags">Tags</label>

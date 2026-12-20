@@ -34,6 +34,8 @@ final readonly class Article
         public int $readingMinutes = 1,
         // Null: the admin's own.
         public ?Author $author = null,
+        // The same piece in the other language, whether or not readers can see it.
+        public ?int $translationId = null,
     ) {}
 
     /**
@@ -144,6 +146,7 @@ final readonly class Article
             $this->scheduled,
             $readingMinutes ?? $this->readingMinutes,
             $this->author,
+            $this->translationId,
         );
     }
 }

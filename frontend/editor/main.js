@@ -774,13 +774,13 @@ const shareStatus = field('share-status');
 const shareCopied = field('share-copied');
 
 // One more try with a fresh token if the session's changed (see refreshToken).
-const postShare = async (path) => {
-    let response = await post(path, {});
+const postShare = async (path, body = {}) => {
+    let response = await post(path, body);
     if (response.status === 403 || response.type === 'opaqueredirect') {
         if (!(await refreshToken().catch(() => false))) {
             throw new Error('You are signed out. Sign in again in another tab, then try again.');
         }
-        response = await post(path, {});
+        response = await post(path, body);
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -850,6 +850,46 @@ field('share-copy')?.addEventListener('click', async () => {
     }
     shareCopied.textContent = copied ? 'Copied.' : 'Selected: press Ctrl+C (or ⌘C) to copy it.';
 });
+
+/* The same piece in the other language. No part of the draft: it is stored as soon as it is chosen. */
+
+const translation = field('translation');
+const translationStatus = field('translation-status');
+if (translation) {
+    const options = [...translation.options];
+    let stored = translation.value;
+
+    // Only what is in the other language than the one chosen here, and whatever is set now.
+    const offer = () => {
+        const chosenNow = translation.value;
+        translation.replaceChildren(...options.filter((item) => item.value === '' || item.value === stored || item.dataset.lang !== fields.lang.value));
+        translation.value = chosenNow;
+        const paired = options.find((item) => item.value === stored && item.value !== '');
+        translationStatus.textContent = paired?.dataset.lang === fields.lang.value ? 'Both are in the same language now, so readers see no link.' : '';
+    };
+    fields.lang.addEventListener('input', offer);
+    offer();
+
+    translation.addEventListener('change', async () => {
+        translation.disabled = true;
+        try {
+            // The server compares the languages, so it has to know the one chosen here.
+            if (!(await flush())) {
+                throw new Error('This has to wait until the text is saved.');
+            }
+            await postShare('translation', { translation: translation.value === '' ? null : Number(translation.value) });
+            stored = translation.value;
+            offer();
+            translationStatus.textContent = stored === '' ? 'Saved. It has no translation now.' : 'Saved.';
+        } catch (error) {
+            translation.value = stored;
+            translationStatus.textContent = error instanceof TypeError ? 'Not saved: no connection. Please try again.' : `Not saved: ${error.message}`;
+        } finally {
+            translation.disabled = false;
+            translation.focus();
+        }
+    });
+}
 
 const showErrors = (messages) => {
     errorLine.textContent = messages.join(' ');

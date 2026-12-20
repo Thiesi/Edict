@@ -16,6 +16,7 @@ use Edict\Content\Body;
 use Edict\Content\PreviewLinks;
 use Edict\Content\SlugTaken;
 use Edict\Content\StaleDraft;
+use Edict\Content\Translations;
 use Edict\Content\Views;
 use Edict\Content\Votes;
 use Edict\Http\Middleware\CsrfMiddleware;
@@ -39,6 +40,7 @@ final readonly class ArticleAdminController
         private Clock $clock,
         private Views $views,
         private PreviewLinks $previewLinks,
+        private Translations $translations,
     ) {}
 
     public function index(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -105,6 +107,7 @@ final readonly class ArticleAdminController
             'revisions' => $this->articles->revisions($article->id),
             'views' => $this->views->counts([$article->id])[$article->id] ?? ['total' => 0, 'recent' => 0],
             'recent_days' => Views::RECENT_DAYS,
+            'translations' => $this->translations->candidates($article),
             'known_tags' => array_column($this->articles->tags(), 'name'),
             'restored' => ($request->getQueryParams()['restored'] ?? null) === '1',
             'asset_version' => $this->config->release(),
@@ -289,6 +292,34 @@ final readonly class ArticleAdminController
         return self::json($response->withStatus(422), ['errors' => $errors]);
     }
 
+    /**
+     * Pairs it with the same piece in the other language, at once and without publishing.
+     * The editor saves first, so the language compared is the one on the screen.
+     *
+     * @param array<string, string> $args
+     */
+    public function translation(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $article = $this->article($request, $args);
+        $payload = $request->getParsedBody();
+        $otherId = is_array($payload) ? ($payload['translation'] ?? null) : false;
+        if ($otherId !== null && !is_int($otherId)) {
+            return self::json($response->withStatus(400), ['error' => 'The request was malformed.']);
+        }
+        $other = $otherId === null ? null : $this->articles->find($otherId);
+        $error = match (true) {
+            $article->deletedAt !== null => 'This is in the trash.',
+            $otherId === null => null,
+            $other === null => 'That one no longer exists.',
+            default => Translations::problem($article, $article->kind, $article->input()->lang, $other),
+        };
+        if ($error === null && !$this->translations->link($article->id, $otherId)) {
+            $error = 'That one is already the translation of another.';
+        }
+
+        return $error === null ? self::json($response, ['translation' => $otherId]) : self::json($response->withStatus(409), ['error' => $error]);
+    }
+
     private function scheduleError(Article $article, ?int $at): ?string
     {
         $now = $this->clock->now();
@@ -365,8 +396,11 @@ final readonly class ArticleAdminController
     {
         $article = $this->article($request, $args);
 
+        $draft = $article->asDraft($this->articles->readingMinutes($article->input()->body));
+
         return $this->html($request, $response, 'public/article.html.twig', [
-            'article' => $article->asDraft($this->articles->readingMinutes($article->input()->body)),
+            'article' => $draft,
+            'translation' => $this->articles->publicTranslation($draft),
             'preview' => true,
             'signed_in' => true,
             'viewer_name' => self::viewerName($request),

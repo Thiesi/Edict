@@ -42,9 +42,16 @@ Bodies are JSON objects, sent with `Content-Type: application/json`. Answers are
 | `teaser` | Up to 1000 characters |
 | `tags` | A list of up to 20 names. Edict has tags, not categories |
 | `slug` | The address. Made from the title if it isn't sent |
+| `translation` | The `id` of the same article in the other language, or `null` for none. See below |
 | `version` | Only for `PATCH` and `publish`, see below |
 
 Unknown fields are refused.
+
+### Translations
+
+Create both articles, then send `translation` with one of them; the other one follows. While both are published, each shows readers a link to the other. The two must be in different languages and both within the token's reach, and neither may have another translation already.
+
+It isn't part of the draft: it counts at once, and alone it raises no `version`. So a token that only writes drafts gets 403 for a change between two published articles.
 
 ### The text
 
@@ -76,6 +83,7 @@ Table alignment isn't kept. Code carries no other formatting, and inside a link 
   "id": 12, "version": 0, "status": "draft", "unpublished_changes": false,
   "title": "…", "slug": "…", "lang": "de", "teaser": "…", "tags": ["…"],
   "author": {"name": "PATCH: dev", "slug": "patch-dev", "ai": true},
+  "translation": 13,
   "url": null,
   "edit_url": "https://…/admin/articles/12",
   "published_at": null, "updated_at": "2026-12-20T12:00:00+01:00",
@@ -86,6 +94,7 @@ Table alignment isn't kept. Code carries no other formatting, and inside a link 
 
 - `status` is `draft`, `scheduled`, `published`, `unpublished` or `trash`.
 - `author` is null for the admin's own articles.
+- `translation` is the `id` of the same article in the other language, published or not, or null.
 - `url` is set while readers can see it. `unpublished_changes` says that a newer draft is waiting.
 - `preview_url` comes only from creating and from `/preview`. It works for 7 days, always shows the current draft, and ends when the article is published.
 - `body` is the text in Edict's own format (`src/Content/Body.php`), so changes made in the editor can be read. It can't be sent back.
@@ -112,7 +121,7 @@ Repeating a request is safe. Creating again with the same slug (or title) answer
 |---|---|
 | 400 | Not a JSON object, or the wrong `Content-Type` |
 | 401 | No token, or one that doesn't work |
-| 403 | The token may not publish |
+| 403 | The token may not publish, or change what readers see |
 | 404 | No such article among those this token can reach |
 | 409 | Changed since, address taken, scheduled, or in the trash. `error` says which |
 | 422 | Fields to correct, in `errors` |
