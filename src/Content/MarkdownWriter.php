@@ -304,35 +304,40 @@ final class MarkdownWriter
             while ($keep < count($open) && in_array($open[$keep], $wanted, true)) {
                 ++$keep;
             }
-            $delimiters = self::close($open, $keep);
+            $ends = self::close($open, $keep);
             if ($isSpace) {
-                $out .= $delimiters . $segment['text'];
+                $out .= $ends . $segment['text'];
                 continue;
             }
 
             $start = array_values(array_diff($segment['marks'], $open));
             // The longest-lasting one outside.
             usort($start, static fn(string $a, string $b): int => self::lasts($segments, $i, $b) <=> self::lasts($segments, $i, $a));
+            $begins = '';
             foreach ($start as $mark) {
-                $delimiters .= self::DELIMITERS[$mark] ?? '[';
+                $begins .= self::DELIMITERS[$mark] ?? '[';
                 $open[] = $mark;
             }
 
             $text = $segment['text'];
             $hidden = '';
             if ($segment['kind'] === 'text') {
-                [$hideBefore, $hideAfter] = self::toHide(mb_substr($out, -1), $delimiters, mb_substr($text, 0, 1));
+                [$hideBefore, $hideAfter] = self::toHide(mb_substr($out, -1), $ends, $begins, mb_substr($text, 0, 1));
                 if ($hideAfter) {
                     $hidden = self::entity(mb_substr($text, 0, 1));
                     $text = mb_substr($text, 1);
                 }
             } else {
-                [$hideBefore] = self::toHide(mb_substr($out, -1), $delimiters, '`');
+                [$hideBefore] = self::toHide(mb_substr($out, -1), $ends, $begins, '`');
             }
             if ($hideBefore) {
                 $out = mb_substr($out, 0, -1) . self::entity(mb_substr($out, -1));
             }
-            $out .= $delimiters . $hidden . match ($segment['kind']) {
+            // Before a link, it would make an image.
+            if (str_ends_with($out, '!') && str_starts_with($ends . $begins, '[')) {
+                $out = substr($out, 0, -1) . '\\!';
+            }
+            $out .= $ends . $begins . $hidden . match ($segment['kind']) {
                 'code' => self::codeSpan($text, $table),
                 'address' => '<' . $text . '>',
                 default => self::escape($text, $lineStart && $hidden === '', $heading, $table),
@@ -344,22 +349,22 @@ final class MarkdownWriter
     }
 
     /**
-     * Formatting that begins or ends inside a word, such as "**(a)**b", counts only if the
-     * letter next to it looks like a sign. Written as an entity, it does.
+     * Formatting that ends between a sign and a letter, as in "**(a)**b", or begins between
+     * a letter and a sign, counts only if the letter looks like a sign. As an entity, it does.
      *
      * @return array{bool, bool} whether to hide the character before and the one after
      */
-    private static function toHide(string $before, string $delimiters, string $after): array
+    private static function toHide(string $before, string $ends, string $begins, string $after): array
     {
-        $kinds = count_chars((string) preg_replace('/\]\(.*?\)(?=[*~\[]|$)/', ']', $delimiters), 3);
+        $kinds = count_chars((string) preg_replace('/\]\(.*?\)(?=[*~\[]|$)/', ']', $ends . $begins), 3);
         if (strpbrk($kinds, '*~') === false || self::isSpace($before) || self::isSpace($after)) {
             return [false, false];
         }
         $mixed = strlen($kinds) > 1;
 
         return [
-            ($mixed || self::isSign($after)) && !self::isAsciiSign($before),
-            ($mixed || self::isSign($before)) && !self::isAsciiSign($after),
+            $begins !== '' && ($mixed || self::isSign($after)) && !self::isAsciiSign($before),
+            $ends !== '' && ($mixed || self::isSign($before)) && !self::isAsciiSign($after),
         ];
     }
 
@@ -441,8 +446,6 @@ final class MarkdownWriter
             '~(?<=http|https|ftp)://~iu' => '\\\\://',
             '/(?<=www)\./iu' => '\\\\.',
             '/(?<=[\w.+-])@(?=[\w-])/u' => '\\\\@',
-            // Before a link, it would make an image.
-            '/!$/uD' => '\\\\!',
         ];
         if ($lineStart) {
             $rules['/^[#>+=:|-]/u'] = '\\\\$0';

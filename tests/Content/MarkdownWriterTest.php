@@ -35,6 +35,7 @@ final class MarkdownWriterTest extends TestCase
         yield 'signs that mean nothing' => ['\\*a\\* \\_b\\_ \\[c\\] \\<d> \\`e\\` \\~f \\\\ \\&amp; g & h > i'];
         yield 'signs at the start' => ["\\- a\n\n1\\. b\n\n\\# c\n\n\\> d\n\n3.5 million"];
         yield 'addresses that are no links' => ['https\\://example.org www\\.example.org me\\@example.org'];
+        yield 'formatting next to signs' => ['Some **text**. (*Really*), „**so**“: ~~no~~! [A link](/about)\\![b](#b). `x`, "*y*"—**z**—'];
         yield 'formatting inside words' => ['half**bold**ed &#97;**„b“**&#99;'];
     }
 
