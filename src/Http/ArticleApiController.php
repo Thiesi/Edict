@@ -71,8 +71,10 @@ final readonly class ArticleApiController
         }
         if (!is_string($data['slug'] ?? null) || trim($data['slug']) === '') {
             // Taken from the title now, not at publishing, so that a repeated request is noticed.
-            $data['slug'] = Slugs::fromText(is_string($data['title']) ? $data['title'] : '');
-            if ($data['slug'] === '') {
+            $title = is_string($data['title']) ? trim($data['title']) : '';
+            $data['slug'] = Slugs::fromText($title);
+            // Without a title, that is what's wrong.
+            if ($data['slug'] === '' && $title !== '') {
                 return self::invalid($response, ['slug' => 'No address can be made from this title. Please send a slug.']);
             }
         }
@@ -81,14 +83,17 @@ final readonly class ArticleApiController
             return self::invalid($response, $errors);
         }
 
+        $existing = $this->articles->idViaApiBySlug($input->slug);
+        if ($existing !== null) {
+            return self::json($response->withStatus(409), [
+                'error' => 'There is already an article with the address “' . $input->slug . '”. Update that one, or send another slug.',
+                'id' => $existing,
+            ]);
+        }
         try {
             $id = $this->articles->createViaApi($input, self::token($request)->writer());
         } catch (SlugTaken) {
-            $existing = $this->articles->idViaApiBySlug($input->slug);
-
-            return self::json($response->withStatus(409), $existing === null
-                ? ['error' => 'The address “' . $input->slug . '” is already in use. Please send another slug.']
-                : ['error' => 'There is already an article with the address “' . $input->slug . '”. Update that one, or send another slug.', 'id' => $existing]);
+            return self::json($response->withStatus(409), ['error' => 'The address “' . $input->slug . '” is already in use. Please send another slug.']);
         }
         $article = $this->articles->findViaApi($id) ?? throw new \LogicException('The new article is gone');
 

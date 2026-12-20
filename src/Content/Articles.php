@@ -747,12 +747,12 @@ final readonly class Articles
     }
 
     /**
-     * The article of the API's own that has this address.
+     * The article of the API's own that has this address, or whose draft asks for it.
      */
     public function idViaApiBySlug(string $slug): ?int
     {
-        $stmt = $this->pdo->prepare("SELECT id FROM article WHERE slug = ? AND via_api AND kind = 'article'");
-        $stmt->execute([$slug]);
+        $stmt = $this->pdo->prepare("SELECT id FROM article WHERE (slug = ? OR draft->>'slug' = ?) AND via_api AND kind = 'article' ORDER BY id LIMIT 1");
+        $stmt->execute([$slug, $slug]);
         $id = $stmt->fetchColumn();
 
         return $id === false ? null : Row::int(['id' => $id], 'id');

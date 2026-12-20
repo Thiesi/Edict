@@ -309,13 +309,21 @@ final class ArticleApiTest extends DbTestCase
         $token = $this->token();
         self::data($this->api('POST', '', ['slug' => 'eins'] + self::ARTICLE, $token), 201);
         $two = self::id(self::data($this->api('POST', '', ['slug' => 'zwei'] + self::ARTICLE, $token), 201));
-        $this->service(Articles::class)->createPageFrom('Impressum', 'impressum', Body::clean(null));
+        // A page takes its address when it is published.
+        $articles = $this->service(Articles::class);
+        $page = $articles->find($articles->createPageFrom('Impressum', 'impressum', Body::clean(null)));
+        self::assertNotNull($page);
+        $articles->publish($page, $page->input());
 
         $errors = self::data($this->api('PATCH', "/$two", ['slug' => 'eins'], $token), 422)['errors'];
         self::assertIsArray($errors);
         self::assertArrayHasKey('slug', $errors);
-        $page = self::data($this->api('POST', '', ['slug' => 'impressum'] + self::ARTICLE, $token), 409);
-        self::assertArrayNotHasKey('id', $page, 'a page isn’t the API’s to know about');
+        $taken = self::data($this->api('POST', '', ['slug' => 'impressum'] + self::ARTICLE, $token), 409);
+        self::assertArrayNotHasKey('id', $taken, 'a page isn’t the API’s to know about');
+
+        // An address a draft was moved to counts too, before it is published.
+        self::data($this->api('PATCH', "/$two", ['slug' => 'drei'], $token));
+        self::assertSame($two, self::data($this->api('POST', '', ['slug' => 'drei'] + self::ARTICLE, $token), 409)['id']);
     }
 
     public function testOnlyAWorkingTokenOpensTheApi(): void
