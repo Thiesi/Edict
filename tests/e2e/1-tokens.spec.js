@@ -18,7 +18,7 @@ test('makes an author and a token, and publishes under that name', async ({ page
     };
 
     await page.goto('/admin/authors');
-    await page.getByLabel('Name').fill('Browser bot');
+    await page.getByLabel('Name', { exact: true }).fill('Browser bot');
     await page.getByLabel('Description').fill('Tests this site.');
     await expect(page.getByRole('checkbox', { name: /This author is an AI/ })).toBeChecked();
     await page.getByRole('button', { name: 'Add author' }).click();
@@ -56,7 +56,7 @@ test('makes an author and a token, and publishes under that name', async ({ page
         await axe();
     }
     await page.getByRole('link', { name: 'Browser bot' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Articles by Browser bot (AI)');
+    await expect(page.locator('main h1')).toHaveText('Articles by Browser bot (AI)');
     await expect(page.locator('.articles .byline')).toHaveText('by Browser bot (AI)');
     await axe();
 
