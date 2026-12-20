@@ -82,7 +82,7 @@ Browser ──HTTPS──▶ Apache (macro vhost, TLS via acme.sh)
 - When logged in, the public site shows inline admin controls: edit, delete comment, adjust votes, unpublish.
 
 **Articles**
-- Fields: title, slug (auto-generated, editable), language (`de`/`en`, defaulting to the last one used), teaser, cover image, body, tags, status (draft / published / unpublished).
+- Fields: title, slug (auto-generated, editable), language (`de`/`en`, defaulting to the last one used in the editor), teaser, cover image, body, tags, status (draft / published / unpublished).
 - Each article's language sets the page's `lang` attribute, hyphenation, quote style and date format inside the article. The interface around it stays English. Overview pages show a small DE/EN marker.
 - **Autosave** every few seconds to a separate draft, so half-finished edits of a published article stay private until you press Update. A warning appears before closing the page with unsaved changes. Text that can't reach the server is kept in the browser and offered again. Losing text is unacceptable.
 - Previews render a draft exactly as the public will see it.

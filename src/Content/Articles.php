@@ -667,9 +667,13 @@ final readonly class Articles
         return $this->all($stmt);
     }
 
+    /**
+     * The language the admin last started something in. What a program writes through the
+     * API says nothing about that.
+     */
     public function lastLanguage(): string
     {
-        $stmt = $this->pdo->query('SELECT lang FROM article ORDER BY created_at DESC, id DESC LIMIT 1');
+        $stmt = $this->pdo->query('SELECT lang FROM article WHERE NOT via_api ORDER BY created_at DESC, id DESC LIMIT 1');
         $lang = $stmt === false ? false : $stmt->fetchColumn();
 
         return is_string($lang) ? $lang : 'de';
