@@ -371,6 +371,39 @@ body {
     background: var(--bg);
 }
 
+.editor-code {
+    margin: 1rem 0;
+}
+
+.editor-code pre {
+    margin: 0.25rem 0 0;
+}
+
+.editor-code select {
+    font-size: 0.85rem;
+}
+
+/* The same kinds of words stand out as for readers, whose theme has its own colours. */
+:is(.hljs-comment, .hljs-quote, .hljs-meta) {
+    color: var(--muted);
+}
+
+:is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-name) {
+    color: light-dark(#7e22ce, #d8b4fe);
+}
+
+:is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-symbol) {
+    color: light-dark(#0b6b2e, #8fe3a5);
+}
+
+:is(.hljs-number, .hljs-deletion, .hljs-variable, .hljs-template-variable, .hljs-bullet) {
+    color: light-dark(#9a3412, #ffb870);
+}
+
+:is(.hljs-title, .hljs-section, .hljs-built_in, .hljs-attr, .hljs-attribute, .hljs-selector-class, .hljs-selector-id) {
+    color: light-dark(#1d4ed8, #93c5fd);
+}
+
 .editor-body table {
     width: 100%;
     border-collapse: collapse;

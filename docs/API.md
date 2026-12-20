@@ -55,6 +55,8 @@ CommonMark, plus tables, `~~strikethrough~~` and bare web addresses as links. Th
 - HTML
 - links that don't start with `https://`, `http://`, `mailto:`, `tel:`, `/` or `#`
 
+Name a code block's language after the opening fence, such as ` ```php `, and readers see it in colour. The languages are in `frontend/code/languages.js`, and usual short names such as `js` or `sh` work too. Any other name is kept and shown, without colours.
+
 Table alignment isn't kept. Code carries no other formatting, and inside a link it becomes plain link text.
 
 ### The answer

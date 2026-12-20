@@ -47,7 +47,7 @@ Database facts (from Ops, 2026-11-05):
 
 ## The editor
 
-The editor bundle lives in `frontend/editor/`. Vite builds it into `public/assets/build/`, which is gitignored and shipped with each release. `node_modules` never reaches the host.
+The editor bundle lives in `frontend/editor/`, and the script for articles with code blocks in `frontend/code/`. Vite builds them into `public/assets/build/`, which is gitignored and shipped with each release. `node_modules` never reaches the host.
 
 ```sh
 npm ci

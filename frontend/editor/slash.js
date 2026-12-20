@@ -127,6 +127,8 @@ export const SlashCommands = Extension.create({
                 editor: this.editor,
                 char: '/',
                 startOfLine: false,
+                // In code, a slash is just a slash.
+                allow: ({ state }) => state.selection.$from.parent.type.name !== 'codeBlock',
                 items: ({ query }) => BLOCKS.filter((block) => block.title.toLowerCase().includes(query.toLowerCase())),
                 command: ({ editor, range, props }) => {
                     if (props.action) {

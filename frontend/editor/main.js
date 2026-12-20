@@ -12,6 +12,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { TextSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 
+import { insertCode, WrittenCode } from './code.js';
 import { aboutFile, documentIcon, MediaFile, MediaGallery, MediaImage, MediaPlayer, preview, whenReady } from './media.js';
 import { SlashCommands } from './slash.js';
 import { Uploader } from './uploads.js';
@@ -56,10 +57,12 @@ const editor = new Editor({
         StarterKit.configure({
             heading: { levels: [2, 3, 4] },
             underline: false,
+            codeBlock: false,
             link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener', target: null } },
         }),
         TableKit.configure({ table: { resizable: false } }),
         Placeholder.configure({ placeholder: "Write, or type '/' for blocks" }),
+        WrittenCode,
         BubbleMenu.configure({ element: bubbleMenu }),
         MediaImage,
         MediaGallery,
@@ -703,6 +706,7 @@ const commands = {
     italic: () => editor.chain().focus().toggleItalic().run(),
     strike: () => editor.chain().focus().toggleStrike().run(),
     code: () => editor.chain().focus().toggleCode().run(),
+    codeBlock: () => insertCode(editor),
     h2: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
     h3: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
     quote: () => editor.chain().focus().toggleBlockquote().run(),
@@ -729,6 +733,8 @@ bubbleMenu.addEventListener('click', (event) => {
         commands[button.dataset.command]();
     }
 });
+
+field('code-insert').addEventListener('click', () => insertCode(editor));
 
 field('table-tools').addEventListener('click', (event) => {
     const button = event.target.closest('[data-table]');

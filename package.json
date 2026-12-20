@@ -4,7 +4,7 @@
   "type": "module",
   "description": "The admin editor bundle and browser tests. node_modules never reaches the host.",
   "scripts": {
-    "build": "vite build && vite build --config vite.themes.config.js",
+    "build": "vite build && vite build --config vite.code.config.js && vite build --config vite.themes.config.js",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
@@ -26,10 +26,13 @@
     "@floating-ui/dom": "1.8.0",
     "@tiptap/core": "3.33.0",
     "@tiptap/extension-bubble-menu": "3.33.0",
+    "@tiptap/extension-code-block-lowlight": "3.33.0",
     "@tiptap/extension-table": "3.33.0",
     "@tiptap/extensions": "3.33.0",
     "@tiptap/pm": "3.33.0",
     "@tiptap/starter-kit": "3.33.0",
-    "@tiptap/suggestion": "3.33.0"
+    "@tiptap/suggestion": "3.33.0",
+    "highlight.js": "11.11.2",
+    "lowlight": "3.3.0"
   }
 }
