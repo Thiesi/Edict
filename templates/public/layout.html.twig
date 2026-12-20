@@ -12,6 +12,8 @@
         <link rel="canonical" href="{{ app_url ~ meta.url }}">
         <meta property="og:url" content="{{ app_url ~ meta.url }}">
     {% endif %}
+    {# Tells search engines which page is the same in which language: each names both. #}
+    {% for lang, slug in meta.languages|default({}) %}<link rel="alternate" hreflang="{{ lang }}" href="{{ app_url }}/{{ slug }}">{% endfor %}
     <meta property="og:site_name" content="{{ site.title }}">
     <meta property="og:type" content="{{ meta.type|default('website') }}">
     <meta property="og:title" content="{{ meta.title|default(site.title) }}">
