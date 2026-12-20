@@ -20,7 +20,7 @@
                         {% set article = result.article %}
                         <li lang="{{ article.lang }}">
                             <h2><a href="/{{ article.slug }}">{{ article.title }}</a></h2>
-                            {% if article.kind == 'article' and article.publishedAt %}<p><time datetime="{{ article.publishedAt|article_iso }}">{{ article.publishedAt|article_date(article.lang) }}</time></p>{% endif %}
+                            {% if article.kind == 'article' and article.publishedAt %}<p>{% if article.author %}{% include 'public/_byline.html.twig' %} · {% endif %}<time datetime="{{ article.publishedAt|article_iso }}">{{ article.publishedAt|article_date(article.lang) }}</time></p>{% endif %}
                             {% if result.excerpt %}<p>{{ result.excerpt|raw }}</p>{% elseif article.teaser %}<p>{{ article.teaser }}</p>{% endif %}
                         </li>
                     {% endfor %}

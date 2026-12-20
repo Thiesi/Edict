@@ -21,7 +21,7 @@ final class StructuredData
 
     /**
      * @param array{url: string, width: int, height: int}|null $image the share image, as og:image has it
-     * @param string|null                                      $author the owner's public name; null credits the site
+     * @param string|null                                      $author the owner's public name, for their own articles; null credits the site
      *
      * @return array<string, mixed>
      */
@@ -45,7 +45,16 @@ final class StructuredData
             'url' => $url,
             // A page is the WebPage itself; an article is what its page is about.
             'mainEntityOfPage' => $isArticle ? ['@type' => 'WebPage', '@id' => $url] : null,
-            'author' => $author !== null ? ['@type' => 'Person', 'name' => $author] : self::organisation($site, $baseUrl),
+            'author' => match (true) {
+                $article->author !== null => [
+                    // The vocabulary knows only people and organisations as authors, and an AI must not pass for a person.
+                    '@type' => $article->author->isAi ? 'Organization' : 'Person',
+                    'name' => $article->author->label($article->lang),
+                    'url' => $baseUrl . '/author/' . $article->author->slug,
+                ],
+                $author !== null => ['@type' => 'Person', 'name' => $author],
+                default => self::organisation($site, $baseUrl),
+            },
             'publisher' => self::organisation($site, $baseUrl),
         ], static fn(mixed $value): bool => $value !== null);
     }

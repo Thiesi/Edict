@@ -6,6 +6,7 @@ namespace Edict\Backup;
 
 use Edict\Clock;
 use Edict\Content\Articles;
+use Edict\Content\Authors;
 use Edict\Media\MediaLibrary;
 use Edict\Site\Settings;
 
@@ -20,13 +21,15 @@ use Edict\Site\Settings;
 final readonly class Export
 {
     public const FORMAT = 'edict-export';
-    public const VERSION = 2;
+    /** 3 added authors. An older Edict would drop them without a word, so it must refuse. */
+    public const VERSION = 3;
 
     public function __construct(
         private Articles $articles,
         private Settings $settings,
         private MediaLibrary $library,
         private Clock $clock,
+        private Authors $authors,
     ) {}
 
     /**
@@ -42,6 +45,7 @@ final readonly class Export
             'exported_at' => gmdate(DATE_ATOM, $this->clock->now()),
             'settings' => (object) $this->settings->export(),
             'media' => $this->library->export(),
+            'authors' => $this->authors->export(),
             'articles' => $content['articles'],
             'tags' => $content['tags'],
         ];

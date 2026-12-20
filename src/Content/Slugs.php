@@ -13,7 +13,7 @@ final class Slugs
     public const MAX_LENGTH = 120;
 
     private const RESERVED = [
-        'account', 'admin', 'api', 'archive', 'assets', 'auth', 'comments', 'favicon', 'feed', 'healthz', 'index',
+        'account', 'admin', 'api', 'archive', 'assets', 'auth', 'author', 'comments', 'favicon', 'feed', 'healthz', 'index',
         'login', 'logout', 'media', 'page', 'preview', 'robots', 'search', 'sitemap', 'tag', 'tags', 'votes',
     ];
 

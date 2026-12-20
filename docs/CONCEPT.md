@@ -28,6 +28,7 @@ Guiding principles:
 | ✅ Admin login | allow-listed Twitch/Google accounts, or passkey, or password + TOTP (the fallback that works when a provider is down) |
 | ✅ Feed | Atom feed with full text, at launch |
 | ✅ Writing from outside | An HTTP API for articles, in Markdown, with a token from the admin (`docs/API.md`). It reaches only the articles it created; whether it may publish is set per token |
+| ✅ Other names | Articles from the API can appear under an author the admin set up, marked if it is an AI (decided 2026-12-20). An author is a name, not an account: no sign-in, no role. The admin's own articles show no name, and the admin can change, unpublish or delete everything |
 | ✅ Uploads | any file type is accepted; unknown types are always served as downloads |
 | ✅ Local dev | the dev PC uses a dev DB on Roanoke through an SSH tunnel |
 | ✅ Import | none, fresh start |
@@ -168,7 +169,7 @@ Browser ──HTTPS──▶ Apache (macro vhost, TLS via acme.sh)
 
 ### 4.3 Explicitly out of scope
 
-Multiple authors and roles, a plugin system, a page-tree builder, translated versions of the same article (each article is in exactly one language), content import, e-commerce, local reader accounts with passwords, other login providers (for now).
+Several people writing in the admin, and roles for them (names for articles from the API exist, see §2), a plugin system, a page-tree builder, translated versions of the same article (each article is in exactly one language), content import, e-commerce, local reader accounts with passwords, other login providers (for now).
 
 ## 5. Media handling in detail
 
@@ -200,7 +201,7 @@ Every limit fails loudly, before anything is written.
 
 ## 6. Data model (first cut)
 
-`app_user` (display_name, is_admin, banned_until, deleted_at) · `user_identity` (user_id, provider, provider_user_id, unique on provider + ID) · `admin_credential` (password hash, TOTP secret, last TOTP step) · `passkey` · `api_token` (user_id, name, token hash, may_publish, expires_at, last_used_at) · `session` (token hash, user_id, csrf_token, expires_at) · `article` (kind, status, slug, lang, title, teaser, body_json, draft, draft_version, published_at, deleted_at, cover_media_id, cover_alt, vote_adjustment, comments_mode, via_api) · `article_revision` · `slug_redirect` · `tag` / `article_tag` · `media` (sha256, mime, bytes, original_name, meta_json) · `media_variant` (media_id, preset, path, bytes) · `article_media` · `job` (type, payload, state, attempts, run_after) · `vote` (article_id, user_id, created_at, unique on both) · `comment` (article_id, user_id, parent_id, path, depth, body, state, created_at) · `ban` · `setting`.
+`app_user` (display_name, is_admin, banned_until, deleted_at) · `user_identity` (user_id, provider, provider_user_id, unique on provider + ID) · `admin_credential` (password hash, TOTP secret, last TOTP step) · `passkey` · `api_token` (user_id, name, token hash, may_publish, author_id, expires_at, last_used_at) · `session` (token hash, user_id, csrf_token, expires_at) · `article` (kind, status, slug, lang, title, teaser, body_json, draft, draft_version, published_at, deleted_at, cover_media_id, cover_alt, vote_adjustment, comments_mode, via_api, author_id) · `author` (slug, name, bio, is_ai) · `article_revision` · `slug_redirect` · `tag` / `article_tag` · `media` (sha256, mime, bytes, original_name, meta_json) · `media_variant` (media_id, preset, path, bytes) · `article_media` · `job` (type, payload, state, attempts, run_after) · `vote` (article_id, user_id, created_at, unique on both) · `comment` (article_id, user_id, parent_id, path, depth, body, state, created_at) · `ban` · `setting`.
 
 Added for the launch features above: `article_version` (article_id, title, teaser, body_json, lang, created_at; this is the `article_revision` above), `menu_item` (location, label, target, position). Site title and description live in `setting`.
 

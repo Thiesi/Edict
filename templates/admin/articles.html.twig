@@ -35,6 +35,7 @@
                         <td role="cell" class="cell-title">
                             {% if trash %}{{ article.workingTitle }}{% else %}<a href="/admin/articles/{{ article.id }}">{{ article.workingTitle }}</a>{% endif %}
                             <span class="address">/{{ article.slug }}</span>
+                            {% if article.author %}<span class="address">by {{ article.author.label }}</span>{% endif %}
                         </td>
                         <td role="cell">{% if article.scheduled %}<span class="pill pill-scheduled">scheduled</span> <time class="when" datetime="{{ article.publishedAt|article_iso }}">{{ article.publishedAt|admin_datetime }}</time>{% else %}<span class="pill pill-{{ article.status }}">{{ article.status }}</span>{% endif %}{% if article.hasPendingChanges %}<span class="visually-hidden">, </span> <span class="pill pill-pending">changes pending</span>{% endif %}</td>
                         <td role="cell"><span class="lang-mark">{{ article.lang|upper }}</span></td>

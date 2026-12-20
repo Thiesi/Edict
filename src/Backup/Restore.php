@@ -7,6 +7,7 @@ namespace Edict\Backup;
 use Edict\Clock;
 use Edict\Config;
 use Edict\Content\ArticleInput;
+use Edict\Content\Authors;
 use Edict\Content\Body;
 use Edict\Content\Slugs;
 use Edict\Media\IconProcessor;
@@ -27,7 +28,8 @@ use Edict\Site\Settings;
  * worker then makes their thumbnails and other versions again.
  *
  * @phpstan-type MediaRow array{id: int, sha256: string, kind: string, extension: string, bytes: int, name: string, width: int|null, height: int|null, created: int, poster: float|null}
- * @phpstan-type ArticleRow array{id: int, kind: string, status: string, slug: string, lang: string, title: string, teaser: string, body: string, tags: list<string>, cover: int|null, coverAlt: string, published: int|null, revised: int|null, updated: int, created: int, deleted: int|null, comments: string, oldSlugs: list<string>, draft: string|null}
+ * @phpstan-type ArticleRow array{id: int, kind: string, status: string, slug: string, lang: string, title: string, teaser: string, body: string, tags: list<string>, cover: int|null, coverAlt: string, published: int|null, revised: int|null, updated: int, created: int, deleted: int|null, comments: string, oldSlugs: list<string>, draft: string|null, author: string|null}
+ * @phpstan-type AuthorRow array{slug: string, name: string, bio: string, ai: bool}
  */
 final readonly class Restore
 {
@@ -100,6 +102,12 @@ final readonly class Restore
         $version = self::version($data);
         $media = $version === 1 ? [] : $this->media($data['media'] ?? null);
         $articles = $this->articles($data['articles'] ?? null);
+        $authors = $version < 3 ? [] : self::authors($data['authors'] ?? null);
+        foreach ($articles as $row) {
+            if ($row['author'] !== null && !isset($authors[$row['author']])) {
+                throw new RestoreRefused("Article {$row['id']} (\"{$row['slug']}\") has an author who isn't in the export.");
+            }
+        }
         $settings = null;
         if ($version >= 2) {
             $settings = $data['settings'] ?? null;
@@ -112,7 +120,7 @@ final readonly class Restore
             }
         }
 
-        return $this->write($version, $media, $articles, $settings);
+        return $this->write($version, $media, $articles, $settings, $authors);
     }
 
     /**
@@ -132,10 +140,10 @@ final readonly class Restore
             throw new RestoreRefused('This is not an Edict export: its format is unknown.');
         }
         $version = $data['version'] ?? null;
-        if ($version !== 2) {
+        if ($version !== 2 && $version !== 3) {
             $shown = is_int($version) || is_string($version) ? (string) $version : 'missing';
 
-            throw new RestoreRefused("This export has version $shown, which this release of Edict can't read. It reads versions 1 and " . Export::VERSION . '.');
+            throw new RestoreRefused("This export has version $shown, which this release of Edict can't read. It reads versions 1 to " . Export::VERSION . '.');
         }
 
         return $version;
@@ -203,6 +211,36 @@ final readonly class Restore
                 'created' => self::time($raw['created_at'] ?? null, "$where: created_at") ?? $this->clock->now(),
                 'poster' => $poster === null ? null : (float) $poster,
             ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return array<string, AuthorRow> by slug
+     */
+    private static function authors(mixed $list): array
+    {
+        if (!is_array($list) || !array_is_list($list)) {
+            throw new RestoreRefused('The export has no authors list.');
+        }
+        $rows = [];
+        foreach ($list as $n => $raw) {
+            $where = 'Author entry ' . ($n + 1);
+            $slug = is_array($raw) ? ($raw['slug'] ?? null) : null;
+            $name = is_array($raw) ? ($raw['name'] ?? null) : null;
+            $bio = is_array($raw) ? ($raw['bio'] ?? null) : null;
+            $isAi = is_array($raw) ? ($raw['ai'] ?? null) : null;
+            if (!is_string($slug) || !Slugs::isValid($slug) || isset($rows[$slug])) {
+                throw new RestoreRefused("$where has no valid address (slug) of its own.");
+            }
+            if (!is_string($name) || !is_string($bio) || Authors::problem($name, $bio) !== null) {
+                throw new RestoreRefused("$where has no valid name or description.");
+            }
+            if (!is_bool($isAi)) {
+                throw new RestoreRefused("$where doesn't say whether it is an AI.");
+            }
+            $rows[$slug] = ['slug' => $slug, 'name' => $name, 'bio' => $bio, 'ai' => $isAi];
         }
 
         return $rows;
@@ -323,6 +361,10 @@ final readonly class Restore
             }
         }
         /** @var list<string> $oldSlugs */
+        $author = $raw['author'] ?? null;
+        if ($author !== null && !is_string($author)) {
+            throw new RestoreRefused("$where has an invalid author.");
+        }
         $comments = self::oneOf($raw['comments_mode'] ?? 'site', self::COMMENT_MODES, "$where has an unknown comment setting.");
 
         $updated = self::time($raw['updated_at'] ?? null, "$where: updated_at") ?? throw new RestoreRefused("$where has no updated_at.");
@@ -353,6 +395,7 @@ final readonly class Restore
             'comments' => $comments,
             'oldSlugs' => $oldSlugs,
             'draft' => $draftJson,
+            'author' => $author,
         ];
     }
 
@@ -360,8 +403,9 @@ final readonly class Restore
      * @param list<MediaRow> $media
      * @param list<ArticleRow> $articles
      * @param array<mixed>|null $settings
+     * @param array<string, AuthorRow> $authors
      */
-    private function write(int $version, array $media, array $articles, ?array $settings): RestoreResult
+    private function write(int $version, array $media, array $articles, ?array $settings, array $authors): RestoreResult
     {
         [$present, $missing, $notes] = $this->onDisk($media);
         $bytes = array_sum(array_column($present, 'bytes'));
@@ -382,7 +426,7 @@ final readonly class Restore
             }
 
             $this->insertMedia($present);
-            [$tags, $referenced] = $this->insertArticles($articles, $restored);
+            [$tags, $referenced] = $this->insertArticles($articles, $restored, $this->insertAuthors($authors));
 
             $settingsRestored = false;
             if ($settings !== null) {
@@ -481,18 +525,41 @@ final readonly class Restore
     }
 
     /**
+     * An author set up here already, at the same address, becomes the one in the export.
+     *
+     * @param array<string, AuthorRow> $authors
+     *
+     * @return array<string, int> ids by slug
+     */
+    private function insertAuthors(array $authors): array
+    {
+        $insert = $this->pdo->prepare(
+            'INSERT INTO author (slug, name, bio, is_ai, created_at) VALUES (?, ?, ?, ?, to_timestamp(?))
+             ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, bio = EXCLUDED.bio, is_ai = EXCLUDED.is_ai RETURNING id',
+        );
+        $ids = [];
+        foreach ($authors as $slug => $row) {
+            $insert->execute([$row['slug'], $row['name'], $row['bio'], $row['ai'] ? 'true' : 'false', $this->clock->now()]);
+            $ids[$slug] = (int) $insert->fetchColumn();
+        }
+
+        return $ids;
+    }
+
+    /**
      * @param list<ArticleRow> $articles
      * @param array<int, string> $restored the restored media's kinds, by id
+     * @param array<string, int> $authorIds by slug
      *
      * @return array{int, list<int>} how many tags, and every media id the articles use
      */
-    private function insertArticles(array $articles, array $restored): array
+    private function insertArticles(array $articles, array $restored, array $authorIds): array
     {
         $insert = $this->pdo->prepare(
             'INSERT INTO article (id, kind, slug, lang, title, teaser, body_json, body_text, status, draft, cover_media_id, cover_alt,
-                                  published_at, revised_at, created_at, updated_at, deleted_at, comments_mode)
+                                  published_at, revised_at, created_at, updated_at, deleted_at, comments_mode, author_id)
              OVERRIDING SYSTEM VALUE VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, edict_body_text(?::jsonb), ?, ?::jsonb, ?, ?,
-                                  to_timestamp(?), to_timestamp(?), to_timestamp(?), to_timestamp(?), to_timestamp(?), ?)',
+                                  to_timestamp(?), to_timestamp(?), to_timestamp(?), to_timestamp(?), to_timestamp(?), ?, ?)',
         );
         $tag = $this->pdo->prepare('INSERT INTO tag (slug, name) VALUES (?, ?) ON CONFLICT (slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id');
         $link = $this->pdo->prepare('INSERT INTO article_tag (article_id, tag_id) VALUES (?, ?) ON CONFLICT DO NOTHING');
@@ -505,7 +572,7 @@ final readonly class Restore
             $insert->execute([
                 $row['id'], $row['kind'], $row['slug'], $row['lang'], $row['title'], $row['teaser'], $row['body'], $row['body'],
                 $row['status'], $row['draft'], $cover, $row['coverAlt'],
-                $row['published'], $row['revised'], $row['created'], $row['updated'], $row['deleted'], $row['comments'],
+                $row['published'], $row['revised'], $row['created'], $row['updated'], $row['deleted'], $row['comments'], $row['author'] === null ? null : $authorIds[$row['author']],
             ]);
             foreach ($row['tags'] as $name) {
                 $slug = Slugs::fromText($name);

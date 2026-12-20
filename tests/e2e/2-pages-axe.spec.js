@@ -25,6 +25,7 @@ const ADMIN_PAGES = [
     '/admin/themes',
     '/admin/passkeys',
     '/admin/tokens',
+    '/admin/authors',
     '/account',
 ];
 

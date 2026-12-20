@@ -32,6 +32,8 @@ final readonly class Article
         public bool $scheduled = false,
         // From the published body's words, stored when it was published (migration 0018).
         public int $readingMinutes = 1,
+        // Null: the admin's own.
+        public ?Author $author = null,
     ) {}
 
     /**
@@ -133,6 +135,7 @@ final readonly class Article
             $this->revisedAt,
             $this->scheduled,
             $readingMinutes ?? $this->readingMinutes,
+            $this->author,
         );
     }
 }

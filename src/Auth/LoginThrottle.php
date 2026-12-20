@@ -12,7 +12,8 @@ use Edict\Config;
  * HMACs, so the table contains no IP addresses or attempted usernames. Failed
  * provider and passkey logins count separately, so that they can't lock anyone
  * out of the password form. A provider failure can also cost a blocking request.
- * Preview links that don't work count separately as well.
+ * Preview links that don't work count separately as well. Writes through the API are
+ * counted here too, per token, though those aren't failures.
  */
 final readonly class LoginThrottle
 {
@@ -20,6 +21,7 @@ final readonly class LoginThrottle
     private const MAX_PER_IP = 5;
     private const MAX_PER_USERNAME = 10;
     private const MAX_OTHER_PER_IP = 20;
+    private const MAX_API_WRITES = 60;
 
     public function __construct(private \PDO $pdo, private Clock $clock, private Config $config) {}
 
@@ -115,6 +117,19 @@ final readonly class LoginThrottle
     public function recordApiFailure(string $ip): void
     {
         $this->record($this->ipBucket('api-ip', $ip));
+    }
+
+    /**
+     * Writes with a working token, so a program gone wrong can't flood the site.
+     */
+    public function isApiWriteBlocked(int $tokenId): bool
+    {
+        return $this->failures($this->bucket('api-write', (string) $tokenId)) >= self::MAX_API_WRITES;
+    }
+
+    public function recordApiWrite(int $tokenId): void
+    {
+        $this->record($this->bucket('api-write', (string) $tokenId));
     }
 
     private function ipBucket(string $kind, string $ip): string

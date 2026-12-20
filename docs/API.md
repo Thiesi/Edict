@@ -12,9 +12,11 @@ X-Edict-Token: edict_…
 
 (Not `Authorization`: Apache doesn't pass that header to PHP unless the vhost says so.)
 
-A token reaches only articles made through the API. The admin's own articles, all pages and everything else answer 404 or aren't there at all. A token may write drafts; publishing and unpublishing need the box ticked when it was created.
+Each token is made for the admin's own articles or for one **author** (Admin → Authors): a name with a description, and a mark if it is an AI. An author's articles carry the name, such as “by PATCH: dev (AI)”, on the site and in the feed. The token decides; a request can't set or change it.
 
-After 20 failed tokens in 15 minutes from one address, the API answers 429 to that address for a while.
+A token reaches only articles made through the API for its own author. The admin's own articles, all pages and everything else answer 404 or aren't there at all. A token may write drafts; publishing and unpublishing need the box ticked when it was created.
+
+After 20 failed tokens in 15 minutes from one address, the API answers 429 to that address for a while. With a working token, 60 writes (everything but `GET`) in 15 minutes are possible; then it answers 429 too. `Retry-After` has the seconds to wait.
 
 ## Requests
 
@@ -61,6 +63,7 @@ Table alignment isn't kept. Code carries no other formatting, and inside a link 
 {
   "id": 12, "version": 0, "status": "draft", "unpublished_changes": false,
   "title": "…", "slug": "…", "lang": "de", "teaser": "…", "tags": ["…"],
+  "author": {"name": "PATCH: dev", "slug": "patch-dev", "ai": true},
   "url": null,
   "edit_url": "https://…/admin/articles/12",
   "published_at": null, "updated_at": "2026-12-20T12:00:00+01:00",
@@ -70,6 +73,7 @@ Table alignment isn't kept. Code carries no other formatting, and inside a link 
 ```
 
 - `status` is `draft`, `scheduled`, `published`, `unpublished` or `trash`.
+- `author` is null for the admin's own articles.
 - `url` is set while readers can see it. `unpublished_changes` says that a newer draft is waiting.
 - `preview_url` comes only from creating and from `/preview`. It works for 7 days, always shows the current draft, and ends when the article is published.
 - `body` is the text in Edict's own format (`src/Content/Body.php`), so changes made in the editor can be read. It can't be sent back.
@@ -97,10 +101,10 @@ Repeating a request is safe. Creating again with the same slug (or title) answer
 | 400 | Not a JSON object, or the wrong `Content-Type` |
 | 401 | No token, or one that doesn't work |
 | 403 | The token may not publish |
-| 404 | No such article among those made through the API |
+| 404 | No such article among those this token can reach |
 | 409 | Changed since, address taken, scheduled, or in the trash. `error` says which |
 | 422 | Fields to correct, in `errors` |
-| 429 | Too many failed tokens |
+| 429 | Too many failed tokens, or too many writes |
 
 ## Example
 
@@ -110,3 +114,5 @@ curl -sS https://edict.networkxxiii.de/api/articles \
   -H 'Content-Type: application/json' \
   -d '{"title": "Hello", "lang": "en", "markdown": "Some **text**.", "tags": ["News"]}'
 ```
+
+In Git Bash on Windows, an argument that starts with a slash, such as `/api/articles`, is turned into a Windows path. Set `MSYS_NO_PATHCONV=1`, or use the whole address as above.

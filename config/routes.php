@@ -8,6 +8,7 @@ use Edict\Http\AdminAuthController;
 use Edict\Http\ApiTokenController;
 use Edict\Http\ArticleAdminController;
 use Edict\Http\ArticleApiController;
+use Edict\Http\AuthorController;
 use Edict\Http\CommentController;
 use Edict\Http\FeedController;
 use Edict\Http\HealthAction;
@@ -37,6 +38,7 @@ return static function (App $app): void {
     $app->get('/sitemap.xml', [FeedController::class, 'sitemap']);
     $app->get('/robots.txt', [FeedController::class, 'robots']);
     $app->get('/tag/{slug:[a-z0-9-]+}', [PublicController::class, 'tag'])->add(SilentLogin::class);
+    $app->get('/author/{slug:[a-z0-9-]+}', [PublicController::class, 'author'])->add(SilentLogin::class);
     $app->get('/healthz', HealthAction::class);
     $app->get('/preview/{token:' . PreviewLinks::TOKEN_PATTERN . '}', [PreviewLinkController::class, 'show']);
 
@@ -84,6 +86,11 @@ return static function (App $app): void {
         $group->get('/tokens', [ApiTokenController::class, 'manage']);
         $group->post('/tokens', [ApiTokenController::class, 'create']);
         $group->post('/tokens/{id:[0-9]+}/revoke', [ApiTokenController::class, 'revoke']);
+
+        $group->get('/authors', [AuthorController::class, 'manage']);
+        $group->post('/authors', [AuthorController::class, 'create']);
+        $group->post('/authors/{id:[0-9]{1,18}}', [AuthorController::class, 'update']);
+        $group->post('/authors/{id:[0-9]{1,18}}/delete', [AuthorController::class, 'delete']);
 
         $group->post('/uploads', [MediaController::class, 'begin']);
         $group->get('/uploads/{id}', [MediaController::class, 'status']);

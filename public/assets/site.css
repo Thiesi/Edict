@@ -621,6 +621,17 @@ article > p:has(> time) {
     margin: 0;
 }
 
+/* Who the author is, under an article that isn't the owner's own. */
+.author-note,
+.list-intro {
+    color: var(--muted);
+}
+
+.author-note {
+    margin: var(--space-6) 0 0;
+    font-size: var(--text-sm);
+}
+
 /* The language mark is an abbreviation, not a link: no dotted line under it. */
 .summary-meta abbr {
     text-decoration: none;

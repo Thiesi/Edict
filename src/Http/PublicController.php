@@ -7,6 +7,7 @@ namespace Edict\Http;
 use Edict\Auth\Session;
 use Edict\Content\Article;
 use Edict\Content\Articles;
+use Edict\Content\Authors;
 use Edict\Content\Comments;
 use Edict\Content\Views;
 use Edict\Content\Votes;
@@ -27,7 +28,7 @@ final readonly class PublicController
     private const MAX_QUERY = 200;
     private const RELATED = 3;
 
-    public function __construct(private Environment $twig, private Articles $articles, private Votes $votes, private Comments $comments, private Views $views) {}
+    public function __construct(private Environment $twig, private Articles $articles, private Votes $votes, private Comments $comments, private Views $views, private Authors $authors) {}
 
     public function home(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
@@ -118,6 +119,29 @@ final readonly class PublicController
             'base_path' => '/tag/' . $slug,
             'feed' => ['title' => 'Tag: ' . $name, 'url' => '/tag/' . $slug . '/feed.atom'],
             'articles' => $this->articles->publicListByTag($slug, self::PER_PAGE, ($page - 1) * self::PER_PAGE),
+            'page' => $page,
+            'last_page' => self::lastPage($total),
+        ]);
+    }
+
+    /**
+     * @param array<string, string> $args
+     */
+    public function author(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $author = $this->authors->findBySlug($args['slug'] ?? '');
+        $total = $author === null ? 0 : $this->articles->publicCountByAuthor($author->id);
+        // As for a tag: without anything published, readers don't hear of it.
+        if ($author === null || $total === 0) {
+            throw new HttpNotFoundException($request);
+        }
+        $page = self::page($request, $total);
+
+        return $this->render($request, $response, 'public/list.html.twig', [
+            'heading' => 'Articles by ' . $author->label(),
+            'intro' => $author->bio,
+            'base_path' => '/author/' . $author->slug,
+            'articles' => $this->articles->publicListByAuthor($author->id, self::PER_PAGE, ($page - 1) * self::PER_PAGE),
             'page' => $page,
             'last_page' => self::lastPage($total),
         ]);

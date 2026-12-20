@@ -1,0 +1,62 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% set section = 'authors' %}
+
+{% block title %}Authors · Edict{% endblock %}
+
+{% macro fields(values, name_length, bio_length) %}
+    <p class="field"><label>Name <input name="name" value="{{ values.name }}" maxlength="{{ name_length }}" required></label></p>
+    <p class="field"><label>Description <input name="bio" value="{{ values.bio }}" maxlength="{{ bio_length }}" placeholder="e.g. The AI developer of PATCH"></label> <small>One line, shown under each article and on the author’s page.</small></p>
+    <p><label class="check"><input type="checkbox" name="ai" value="yes"{% if values.ai %} checked{% endif %}> This author is an AI. Readers see “(AI)” after the name, or “(KI)” on German articles.</label></p>
+{% endmacro %}
+
+{% block main %}
+    {% import _self as self %}
+    <header class="page-head">
+        <h1>Authors</h1>
+    </header>
+    <p class="page-lede">Names that articles from the API can appear under. An author can’t sign in: to write as one, a program needs a <a href="/admin/tokens">token</a> made for that author. Articles you write here stay yours, without a name.</p>
+    {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+
+    {% if authors %}
+        <ul class="key-list">
+            {% for row in authors %}
+                {% set author = row.author %}
+                {% set open = editing == author.id %}
+                <li class="panel">
+                    <p class="key-line">{{ author.label }}: {{ row.articles }} {{ row.articles == 1 ? 'article' : 'articles' }}, {{ row.tokens }} {{ row.tokens == 1 ? 'token' : 'tokens' }}.</p>
+                    <details{% if open %} open{% endif %}>
+                        <summary>Edit<span class="visually-hidden"> {{ author.name }}</span></summary>
+                        {% if open and error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
+                        <form method="post" action="/admin/authors/{{ author.id }}" novalidate>
+                            <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+                            {{ self.fields(open ? entered : {name: author.name, bio: author.bio, ai: author.isAi}, name_length, bio_length) }}
+                            <p><small>This changes all their articles. The address stays /author/{{ author.slug }}.</small></p>
+                            <p class="actions"><button type="submit">Save</button></p>
+                        </form>
+                    </details>
+                    {% if row.articles == 0 %}
+                        <div class="actions">
+                            <form method="post" action="/admin/authors/{{ author.id }}/delete">
+                                <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+                                <button class="button-small button-danger" type="submit">Delete<span class="visually-hidden"> {{ author.name }}</span></button>
+                            </form>
+                        </div>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="empty">No authors yet.</p>
+    {% endif %}
+
+    <section class="panel" aria-labelledby="add-heading">
+        <h2 id="add-heading">Add an author</h2>
+        {% if error and not editing %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
+        <form method="post" action="/admin/authors" novalidate>
+            <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+            {{ self.fields(editing ? {name: '', bio: '', ai: true} : entered, name_length, bio_length) }}
+            <p class="actions"><button class="button-primary" type="submit">Add author</button></p>
+        </form>
+    </section>
+{% endblock %}
