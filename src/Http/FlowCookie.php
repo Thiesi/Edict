@@ -33,6 +33,11 @@ final readonly class FlowCookie
         return FlowState::begin($provider, $next, $linkUserId, $this->clock->now() + self::TTL, $combine, $silent, $retried);
     }
 
+    public function beginTokenConfirmation(string $provider, int $userId, string $tokenName, bool $mayPublish): FlowState
+    {
+        return FlowState::confirmToken($provider, $userId, $tokenName, $mayPublish, $this->clock->now() + self::TTL);
+    }
+
     public function set(ResponseInterface $response, FlowState $flow): ResponseInterface
     {
         // Cookie-safe base64: PHP would decode a "+" in a cookie value to a space.

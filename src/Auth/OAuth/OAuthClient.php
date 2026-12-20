@@ -25,7 +25,9 @@ final readonly class OAuthClient
             'nonce' => $flow->nonce,
             'code_challenge' => $flow->challenge(),
             'code_challenge_method' => 'S256',
-        ] + ($flow->silent && !$flow->retried ? ['prompt' => 'none'] : []) + $provider->authorizeParams, '', '&', PHP_QUERY_RFC3986);
+        ] + ($flow->silent && !$flow->retried ? ['prompt' => 'none'] : [])
+            // A confirmation must be a new sign-in, whatever session the provider has.
+            + ($flow->tokenName !== null ? ['prompt' => 'login'] : []) + $provider->authorizeParams, '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
@@ -118,6 +120,15 @@ final readonly class OAuthClient
 
         $name = $claims[$provider->nameClaim] ?? null;
 
-        return new ProviderIdentity($provider->name, $subject, is_string($name) ? $name : '');
+        $signedInAt = $claims['auth_time'] ?? null;
+        $strength = $claims['acr'] ?? null;
+
+        return new ProviderIdentity(
+            $provider->name,
+            $subject,
+            is_string($name) ? $name : '',
+            is_int($signedInAt) ? $signedInAt : null,
+            is_string($strength) ? $strength : '',
+        );
     }
 }

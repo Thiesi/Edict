@@ -4,7 +4,10 @@
 
 {% block title %}API tokens · Edict{% endblock %}
 
+{% block admin_head %}<link rel="stylesheet" href="/assets/providers/providers.css?v={{ asset_version }}"><script src="/assets/admin/copy.js?v={{ asset_version }}" defer></script>{% endblock %}
+
 {% block main %}
+    {% import 'auth/_provider.html.twig' as button %}
     <header class="page-head">
         <h1>API tokens</h1>
     </header>
@@ -15,7 +18,14 @@
         <section class="panel" aria-labelledby="new-heading">
             <h2 id="new-heading">Your new token: {{ new_name }}</h2>
             <p role="status">Copy it now. It isn’t stored, so it can’t be shown again.</p>
-            <p class="field"><label>Token <input value="{{ new_token }}" readonly autocomplete="off" spellcheck="false"></label></p>
+            <div class="field">
+                <label for="new-token">Token</label>
+                <div class="copy-row">
+                    <input id="new-token" value="{{ new_token }}" readonly autocomplete="off" spellcheck="false">
+                    <button type="button" data-copy="new-token" hidden>Copy</button>
+                    <span class="copy-status" role="status"></span>
+                </div>
+            </div>
             <p>Keep it in a file outside any repository, and out of chats.</p>
         </section>
     {% endif %}
@@ -40,15 +50,24 @@
 
     <section class="panel" aria-labelledby="add-heading">
         <h2 id="add-heading">Create a token</h2>
-        <p>This needs your password and authenticator code. A token works for {{ days }} days, or until you revoke it.</p>
+        <p>A token works for {{ days }} days, or until you revoke it.</p>
         {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
         <form method="post" action="/admin/tokens" novalidate>
             <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
             <p class="field"><label>Name <input name="name" value="{{ name }}" maxlength="64" placeholder="e.g. Main-site session" required></label></p>
             <p><label class="check"><input type="checkbox" name="may_publish" value="yes"{% if may_publish %} checked{% endif %}> It may publish and unpublish. Without this it writes drafts, and you publish them in the editor.</label></p>
+            {% if confirm_with %}
+                <p>To confirm, sign in to your {{ confirm_with.label }} account once more, with a passkey or authenticator code.</p>
+                <p class="actions"><button class="{{ button.classes(confirm_with, 'button') }}" type="submit" name="confirm" value="{{ confirm_with.name }}">{{ button.label(confirm_with) }}</button></p>
+                <details class="confirm-password"{% if password_open %} open{% endif %}>
+                    <summary>Use the admin password instead</summary>
+            {% else %}
+                <p>To confirm, enter your password and authenticator code.</p>
+            {% endif %}
             <p class="field"><label>Password <input name="password" type="password" autocomplete="current-password" required></label></p>
             <p class="field"><label>Authenticator code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label></p>
-            <p class="actions"><button class="button-primary" type="submit">Create token</button></p>
+            <p class="actions"><button{% if not confirm_with %} class="button-primary"{% endif %} type="submit">Create token</button></p>
+            {% if confirm_with %}</details>{% endif %}
         </form>
     </section>
 {% endblock %}

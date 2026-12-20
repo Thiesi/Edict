@@ -4,7 +4,7 @@ For programs that write articles. They work on drafts; readers see a change only
 
 ## Access
 
-The admin creates a token under **Admin → API tokens**, with password and authenticator code. It is shown once. It works for 365 days or until it is revoked there; `admin:reset` removes all tokens. Send it with every request:
+The admin creates a token under **Admin → API tokens**, confirmed with a new sign-in to the linked NETWORK XXIII account (passkey or authenticator code) or with the password and authenticator code. It is shown once. It works for 365 days or until it is revoked there; `admin:reset` removes all tokens. Send it with every request:
 
 ```
 X-Edict-Token: edict_…
