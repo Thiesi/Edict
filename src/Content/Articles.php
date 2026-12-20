@@ -695,6 +695,70 @@ final readonly class Articles
     }
 
     /**
+     * A draft written through the API. Its address is taken at once, so sending the same
+     * article twice is noticed instead of making two.
+     *
+     * @throws SlugTaken
+     */
+    public function createViaApi(ArticleInput $input, string $writer): int
+    {
+        return $this->transaction(function () use ($input, $writer): int {
+            $now = $this->clock->now();
+            $stmt = $this->pdo->prepare(
+                "INSERT INTO article (kind, slug, lang, title, body_json, draft, draft_writer, via_api, created_at, updated_at)
+                 VALUES ('article', ?, ?, ?, ?, ?, ?, true, to_timestamp(?), to_timestamp(?)) RETURNING id",
+            );
+            $stmt->execute([$this->slugFor($input, null), $input->lang, $input->title, Body::EMPTY, $input->toJson(), $writer, $now, $now]);
+
+            return Row::int(['id' => $stmt->fetchColumn()], 'id');
+        });
+    }
+
+    /**
+     * An article the API may see: one it created. Everything else isn't there for it.
+     */
+    public function findViaApi(int $id): ?Article
+    {
+        $stmt = $this->pdo->prepare('SELECT ' . self::COLUMNS . " FROM article a WHERE a.id = ? AND a.via_api AND a.kind = 'article'");
+        $stmt->execute([$id]);
+
+        return $this->one($stmt);
+    }
+
+    /**
+     * @return list<Article> the newest first, without the trash
+     */
+    public function listViaApi(int $limit): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT ' . self::COLUMNS . " FROM article a WHERE a.via_api AND a.kind = 'article' AND a.deleted_at IS NULL ORDER BY a.id DESC LIMIT ?",
+        );
+        $stmt->execute([$limit]);
+
+        return $this->all($stmt);
+    }
+
+    /**
+     * Whether a piece could be published at this address.
+     */
+    public function canUseSlug(string $slug, int $articleId): bool
+    {
+        return $this->slugIsFree($slug, $articleId);
+    }
+
+    /**
+     * The article of the API's own that has this address, or whose draft asks for it.
+     */
+    public function idViaApiBySlug(string $slug): ?int
+    {
+        $stmt = $this->pdo->prepare("SELECT id FROM article WHERE (slug = ? OR draft->>'slug' = ?) AND via_api AND kind = 'article' ORDER BY id LIMIT 1");
+        $stmt->execute([$slug, $slug]);
+        $id = $stmt->fetchColumn();
+
+        return $id === false ? null : Row::int(['id' => $id], 'id');
+    }
+
+    /**
      * Every tag with how many articles use it, for suggestions and the tag page.
      *
      * @return list<array{slug: string, name: string, count: int}>

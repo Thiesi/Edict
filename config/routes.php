@@ -5,13 +5,16 @@ declare(strict_types=1);
 use Edict\Content\PreviewLinks;
 use Edict\Http\AccountController;
 use Edict\Http\AdminAuthController;
+use Edict\Http\ApiTokenController;
 use Edict\Http\ArticleAdminController;
+use Edict\Http\ArticleApiController;
 use Edict\Http\CommentController;
 use Edict\Http\FeedController;
 use Edict\Http\HealthAction;
 use Edict\Http\MediaController;
 use Edict\Http\MediaLibraryController;
 use Edict\Http\Middleware\RequireAdmin;
+use Edict\Http\Middleware\RequireApiToken;
 use Edict\Http\Middleware\RequireLogin;
 use Edict\Http\Middleware\SilentLogin;
 use Edict\Http\OAuthController;
@@ -78,6 +81,10 @@ return static function (App $app): void {
         $group->post('/passkeys/{id}/rename', [PasskeyController::class, 'rename']);
         $group->post('/passkeys/{id}/remove', [PasskeyController::class, 'remove']);
 
+        $group->get('/tokens', [ApiTokenController::class, 'manage']);
+        $group->post('/tokens', [ApiTokenController::class, 'create']);
+        $group->post('/tokens/{id:[0-9]+}/revoke', [ApiTokenController::class, 'revoke']);
+
         $group->post('/uploads', [MediaController::class, 'begin']);
         $group->get('/uploads/{id}', [MediaController::class, 'status']);
         $group->put('/uploads/{id}', [MediaController::class, 'chunk']);
@@ -123,6 +130,17 @@ return static function (App $app): void {
         $group->post('/site', [SiteController::class, 'save']);
         $group->post('/site/legal/{which:imprint|privacy}', [SiteController::class, 'legalDraft']);
     })->add(RequireAdmin::class);
+
+    // Articles written from outside, with a token instead of a session (docs/API.md).
+    $app->group('/api/articles', function (RouteCollectorProxy $group): void {
+        $group->get('', [ArticleApiController::class, 'index']);
+        $group->post('', [ArticleApiController::class, 'create']);
+        $group->get('/{id:[0-9]{1,18}}', [ArticleApiController::class, 'show']);
+        $group->patch('/{id:[0-9]{1,18}}', [ArticleApiController::class, 'update']);
+        $group->post('/{id:[0-9]{1,18}}/preview', [ArticleApiController::class, 'preview']);
+        $group->post('/{id:[0-9]{1,18}}/publish', [ArticleApiController::class, 'publish']);
+        $group->post('/{id:[0-9]{1,18}}/unpublish', [ArticleApiController::class, 'unpublish']);
+    })->add(RequireApiToken::class);
 
     // Apache serves /media/ directly when deployed. This is for local development.
     $app->get('/media/{path:.+}', [MediaController::class, 'serve']);

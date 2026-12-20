@@ -1,0 +1,431 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Edict\Http;
+
+use Edict\Auth\ApiToken;
+use Edict\Config;
+use Edict\Content\Article;
+use Edict\Content\ArticleDate;
+use Edict\Content\ArticleInput;
+use Edict\Content\Articles;
+use Edict\Content\Body;
+use Edict\Content\Markdown;
+use Edict\Content\MarkdownProblem;
+use Edict\Content\PreviewLinks;
+use Edict\Content\Slugs;
+use Edict\Content\SlugTaken;
+use Edict\Content\StaleDraft;
+use Edict\Http\Middleware\RequireApiToken;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
+/**
+ * Writing articles from outside (docs/API.md). All routes sit behind RequireApiToken.
+ *
+ * It reaches only the articles it created, and it writes drafts; what readers see
+ * changes only by publishing, which a token may or may not do. Text the admin changed in
+ * the editor is never overwritten unseen: such a write must name the version it read.
+ */
+final readonly class ArticleApiController
+{
+    private const FIELDS = ['title', 'markdown', 'teaser', 'lang', 'slug', 'tags'];
+    private const LIST_LIMIT = 100;
+
+    public function __construct(
+        private Articles $articles,
+        private PreviewLinks $previewLinks,
+        private Config $config,
+    ) {}
+
+    public function index(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return self::json($response, ['articles' => array_map($this->summary(...), $this->articles->listViaApi(self::LIST_LIMIT))]);
+    }
+
+    /**
+     * @param array<string, string> $args
+     */
+    public function show(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $article = $this->find($args);
+
+        return $article === null ? self::notFound($response) : $this->article($response, $article);
+    }
+
+    public function create(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $data = self::data($request);
+        if ($data === null) {
+            return self::malformed($response);
+        }
+        $errors = self::problems($data, self::FIELDS);
+        foreach (['title', 'markdown', 'lang'] as $required) {
+            if (!array_key_exists($required, $data)) {
+                $errors[$required] = 'This is needed for a new article.';
+            }
+        }
+        if ($errors !== []) {
+            return self::invalid($response, $errors);
+        }
+        if (!is_string($data['slug'] ?? null) || trim($data['slug']) === '') {
+            // Taken from the title now, not at publishing, so that a repeated request is noticed.
+            $title = is_string($data['title']) ? trim($data['title']) : '';
+            $data['slug'] = Slugs::fromText($title);
+            // Without a title, that is what's wrong.
+            if ($data['slug'] === '' && $title !== '') {
+                return self::invalid($response, ['slug' => 'No address can be made from this title. Please send a slug.']);
+            }
+        }
+        [$input, $errors] = self::input([], $data);
+        if ($errors !== []) {
+            return self::invalid($response, $errors);
+        }
+
+        $existing = $this->articles->idViaApiBySlug($input->slug);
+        if ($existing !== null) {
+            return self::json($response->withStatus(409), [
+                'error' => 'There is already an article with the address “' . $input->slug . '”. Update that one, or send another slug.',
+                'id' => $existing,
+            ]);
+        }
+        try {
+            $id = $this->articles->createViaApi($input, self::token($request)->writer());
+        } catch (SlugTaken) {
+            return self::json($response->withStatus(409), ['error' => 'The address “' . $input->slug . '” is already in use. Please send another slug.']);
+        }
+        $article = $this->articles->findViaApi($id) ?? throw new \LogicException('The new article is gone');
+
+        return $this->article($response->withStatus(201), $article, $this->previewLink($id));
+    }
+
+    /**
+     * Changes the fields that are sent and keeps the others.
+     *
+     * @param array<string, string> $args
+     */
+    public function update(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $article = $this->find($args);
+        if ($article === null) {
+            return self::notFound($response);
+        }
+        $data = self::data($request);
+        if ($data === null) {
+            return self::malformed($response);
+        }
+        $errors = self::problems($data, [...self::FIELDS, 'version']);
+        if ($errors !== []) {
+            return self::invalid($response, $errors);
+        }
+        if ($article->deletedAt !== null) {
+            return self::inTrash($response);
+        }
+        if (array_key_exists('version', $data) && $data['version'] !== $article->draftVersion) {
+            return self::conflict($response);
+        }
+
+        $current = $article->input();
+        if (array_key_exists('markdown', $data) && Body::mediaIds(Body::decode($current->body)) !== []) {
+            return self::json($response->withStatus(409), [
+                'error' => 'The text has images or other media now, added in the editor, and Markdown can’t carry them. Change the text in the editor; the other fields can still be changed here.',
+            ]);
+        }
+        $fields = json_decode($current->toJson(), true);
+        [$input, $errors] = self::input(is_array($fields) ? $fields : [], $data);
+        if ($input->slug !== '' && !$this->articles->canUseSlug($input->slug, $article->id)) {
+            $errors['slug'] ??= 'That address is already in use.';
+        }
+        if ($errors !== []) {
+            return self::invalid($response, $errors);
+        }
+
+        // Without a version it works only if this token wrote the draft last.
+        $version = is_int($data['version'] ?? null) ? $data['version'] : -1;
+        if ($this->articles->saveDraft($article->id, $version, self::token($request)->writer(), $input->toJson()) === null) {
+            return self::conflict($response);
+        }
+
+        return $this->article($response, $this->find($args) ?? $article);
+    }
+
+    /**
+     * A new private link to the draft; the article's earlier one stops working.
+     *
+     * @param array<string, string> $args
+     */
+    public function preview(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $article = $this->find($args);
+
+        return match (true) {
+            $article === null => self::notFound($response),
+            $article->deletedAt !== null => self::inTrash($response),
+            default => self::json($response, $this->previewLink($article->id)),
+        };
+    }
+
+    /**
+     * The version is needed, so that what goes out is what was previewed.
+     *
+     * @param array<string, string> $args
+     */
+    public function publish(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        if (!self::token($request)->mayPublish) {
+            return self::mayNotPublish($response);
+        }
+        $article = $this->find($args);
+        if ($article === null) {
+            return self::notFound($response);
+        }
+        $data = self::data($request);
+        if ($data === null) {
+            return self::malformed($response);
+        }
+        $errors = self::problems($data, ['version']);
+        if ($errors === [] && !array_key_exists('version', $data)) {
+            $errors['version'] = 'This is needed: the version that was previewed.';
+        }
+        if ($errors !== []) {
+            return self::invalid($response, $errors);
+        }
+        if ($article->deletedAt !== null) {
+            return self::inTrash($response);
+        }
+        if ($article->scheduled) {
+            return self::json($response->withStatus(409), ['error' => 'This is scheduled in the editor. Publishing it sooner is up to the admin.']);
+        }
+        if ($article->isLive() && $article->draftJson === null) {
+            // Nothing is waiting, as after a repeated request: it is done already.
+            return $this->article($response, $article);
+        }
+        if ($data['version'] !== $article->draftVersion) {
+            return self::conflict($response);
+        }
+
+        $input = $article->input();
+        $errors = $input->errors();
+        if ($errors !== []) {
+            return self::invalid($response, $errors);
+        }
+
+        try {
+            $this->articles->publish($article, $input);
+        } catch (SlugTaken) {
+            return self::invalid($response, ['slug' => 'That address is already in use.']);
+        } catch (StaleDraft) {
+            return self::conflict($response);
+        }
+
+        return $this->article($response, $this->find($args) ?? $article);
+    }
+
+    /**
+     * @param array<string, string> $args
+     */
+    public function unpublish(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        if (!self::token($request)->mayPublish) {
+            return self::mayNotPublish($response);
+        }
+        $article = $this->find($args);
+        if ($article === null) {
+            return self::notFound($response);
+        }
+        if ($article->deletedAt !== null) {
+            return self::inTrash($response);
+        }
+        $this->articles->unpublish($article->id);
+
+        return $this->article($response, $this->find($args) ?? $article);
+    }
+
+    /**
+     * @param array<string, string> $args
+     */
+    private function find(array $args): ?Article
+    {
+        return $this->articles->findViaApi((int) ($args['id'] ?? 0));
+    }
+
+    /**
+     * @return array<mixed>|null null unless the request is a JSON object
+     */
+    private static function data(ServerRequestInterface $request): ?array
+    {
+        // A form can't be sent here: only JSON has the types the fields need.
+        $isJson = str_starts_with(strtolower(trim($request->getHeaderLine('Content-Type'))), 'application/json');
+        $data = $isJson ? $request->getParsedBody() : null;
+
+        return is_array($data) && ($data === [] || !array_is_list($data)) ? $data : null;
+    }
+
+    /**
+     * Unknown fields are refused: a misspelt one would otherwise be lost without a word.
+     *
+     * @param array<mixed> $data
+     * @param list<string> $known
+     *
+     * @return array<string, string>
+     */
+    private static function problems(array $data, array $known): array
+    {
+        $errors = [];
+        foreach ($data as $name => $value) {
+            $name = (string) $name;
+            $error = match (true) {
+                !in_array($name, $known, true) => 'There is no such field here. Known: ' . implode(', ', $known) . '.',
+                $name === 'version' => is_int($value) ? null : 'This is a whole number.',
+                $name === 'tags' => self::tagProblem($value),
+                $name === 'markdown' => is_string($value) && trim($value) !== '' ? null : 'This is the text, as Markdown.',
+                default => is_string($value) ? null : 'This is text.',
+            };
+            if ($error !== null) {
+                $errors[$name] = $error;
+            }
+        }
+
+        return $errors;
+    }
+
+    private static function tagProblem(mixed $tags): ?string
+    {
+        foreach (is_array($tags) && array_is_list($tags) ? $tags : [null] as $tag) {
+            // Edict keeps them comma-separated.
+            if (!is_string($tag) || Slugs::fromText($tag) === '' || str_contains($tag, ',')) {
+                return 'This is a list of tag names, each with a letter or digit and without commas.';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<mixed> $fields the draft as it is
+     * @param array<mixed> $changes the request, after problems() found none
+     *
+     * @return array{ArticleInput, array<string, string>} the new draft, and what is wrong with it
+     */
+    private static function input(array $fields, array $changes): array
+    {
+        $errors = [];
+        foreach (['title', 'teaser', 'lang', 'slug'] as $name) {
+            if (array_key_exists($name, $changes)) {
+                $fields[$name] = $changes[$name];
+            }
+        }
+        if (is_array($changes['tags'] ?? null)) {
+            $fields['tags'] = implode(', ', array_filter($changes['tags'], is_string(...)));
+        }
+        if (is_string($changes['markdown'] ?? null)) {
+            try {
+                $fields['body'] = Markdown::toBody($changes['markdown']);
+            } catch (MarkdownProblem $e) {
+                $errors['markdown'] = $e->getMessage();
+            }
+        }
+        $input = ArticleInput::fromArray($fields);
+        foreach ($input->errors() as $field => $message) {
+            $errors[$field === 'body' ? 'markdown' : $field] ??= $message;
+        }
+
+        return [$input, $errors];
+    }
+
+    /**
+     * @return array{preview_url: string, preview_expires_at: string}
+     */
+    private function previewLink(int $id): array
+    {
+        ['token' => $token, 'expiresAt' => $expiresAt] = $this->previewLinks->create($id);
+
+        return ['preview_url' => $this->config->appUrl . '/preview/' . $token, 'preview_expires_at' => ArticleDate::iso($expiresAt)];
+    }
+
+    /**
+     * @param array<string, string> $extra
+     */
+    private function article(ResponseInterface $response, Article $article, array $extra = []): ResponseInterface
+    {
+        return self::json($response, $this->summary($article) + $extra + ['body' => Body::decode($article->input()->body)]);
+    }
+
+    /**
+     * The draft's fields, or the published ones if nothing is waiting.
+     *
+     * @return array<string, mixed>
+     */
+    private function summary(Article $article): array
+    {
+        $input = $article->input();
+
+        return [
+            'id' => $article->id,
+            'version' => $article->draftVersion,
+            'status' => match (true) {
+                $article->deletedAt !== null => 'trash',
+                $article->scheduled => 'scheduled',
+                default => $article->status,
+            },
+            'unpublished_changes' => $article->hasPendingChanges(),
+            'title' => $input->title,
+            'slug' => $input->slug === '' ? $article->slug : $input->slug,
+            'lang' => $input->lang,
+            'teaser' => $input->teaser,
+            'tags' => array_column($input->tagList(), 'name'),
+            'url' => $article->isLive() && $article->deletedAt === null ? $this->config->appUrl . '/' . $article->slug : null,
+            'edit_url' => $this->config->appUrl . '/admin/articles/' . $article->id,
+            'published_at' => $article->publishedAt === null ? null : ArticleDate::iso($article->publishedAt),
+            'updated_at' => ArticleDate::iso($article->updatedAt),
+        ];
+    }
+
+    private static function token(ServerRequestInterface $request): ApiToken
+    {
+        $token = $request->getAttribute(RequireApiToken::ATTRIBUTE);
+
+        return $token instanceof ApiToken ? $token : throw new \LogicException('The API must sit behind RequireApiToken');
+    }
+
+    private static function notFound(ResponseInterface $response): ResponseInterface
+    {
+        return self::json($response->withStatus(404), ['error' => 'There is no such article among those made through the API.']);
+    }
+
+    private static function malformed(ResponseInterface $response): ResponseInterface
+    {
+        return self::json($response->withStatus(400), ['error' => 'Please send a JSON object, with Content-Type: application/json.']);
+    }
+
+    private static function inTrash(ResponseInterface $response): ResponseInterface
+    {
+        return self::json($response->withStatus(409), ['error' => 'This is in the trash.']);
+    }
+
+    private static function conflict(ResponseInterface $response): ResponseInterface
+    {
+        return self::json($response->withStatus(409), ['error' => 'This changed since. Get the article, look at what is there now, and send its version.']);
+    }
+
+    private static function mayNotPublish(ResponseInterface $response): ResponseInterface
+    {
+        return self::json($response->withStatus(403), ['error' => 'This token may write drafts, but not publish or unpublish. The admin does that in the editor.']);
+    }
+
+    /**
+     * @param array<string, string> $errors
+     */
+    private static function invalid(ResponseInterface $response, array $errors): ResponseInterface
+    {
+        return self::json($response->withStatus(422), ['error' => 'Some fields need a change.', 'errors' => $errors]);
+    }
+
+    private static function json(ResponseInterface $response, mixed $data): ResponseInterface
+    {
+        $response->getBody()->write(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+
+        return $response->withHeader('Content-Type', 'application/json');
+    }
+}
