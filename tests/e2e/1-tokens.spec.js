@@ -7,7 +7,9 @@ const THEMES = ['decree', 'broadsheet', 'quiet', 'almanac', 'terminal', 'zine', 
 
 // The way of a program that writes here: an author, a token for it, and an article through
 // the API. Its article goes to the trash at the end, so later tests don't meet it.
-test('makes an author and a token, and publishes under that name', async ({ page, context, baseURL, request }) => {
+test('makes an author and a token, and publishes under that name', async ({ page, context, baseURL, playwright }) => {
+    // Without the admin's cookies, like any program.
+    const request = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     const problems = [];
     page.on('pageerror', (error) => problems.push(error.message));
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL });
@@ -64,6 +66,7 @@ test('makes an author and a token, and publishes under that name', async ({ page
     await page.getByRole('button', { name: 'Revoke Browser test' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'The token was revoked.' })).toBeVisible();
     expect((await request.get('/api/articles', { headers })).status()).toBe(401);
+    await request.dispose();
 
     await page.goto(`/admin/articles/${id}`);
     await page.evaluate((path) => {
