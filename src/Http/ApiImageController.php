@@ -26,12 +26,17 @@ final readonly class ApiImageController
     {
         $name = $request->getQueryParams()['name'] ?? null;
         $declared = $request->getHeaderLine('Content-Length');
-        $size = $request->getBody()->getSize() ?? 0;
-        $stream = $request->getBody()->detach();
-        if ($size === 0 || !is_resource($stream)) {
+        $body = $request->getBody()->detach();
+        $stream = fopen('php://temp', 'w+b');
+        if (!is_resource($body) || $stream === false) {
+            return self::json($response->withStatus(400), ['error' => 'The image could not be read. Please send it again.']);
+        }
+        // Counted while reading, since the body doesn't know its size before. One byte too many is enough to tell.
+        $size = (int) stream_copy_to_stream($body, $stream, ApiImages::MAX_BYTES + 1);
+        if ($size === 0) {
             return self::json($response->withStatus(400), ['error' => 'Please send the image file as the request’s body.']);
         }
-        if (ctype_digit($declared) && (int) $declared !== $size) {
+        if ($size <= ApiImages::MAX_BYTES && ctype_digit($declared) && (int) $declared !== $size) {
             return self::json($response->withStatus(400), ['error' => 'The image arrived incomplete. Please send it again.']);
         }
         rewind($stream);
