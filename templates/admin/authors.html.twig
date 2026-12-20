@@ -31,7 +31,7 @@
                         <form method="post" action="/admin/authors/{{ author.id }}" novalidate>
                             <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
                             {{ self.fields(open ? entered : {name: author.name, bio: author.bio, ai: author.isAi}, name_length, bio_length) }}
-                            <p><small>This changes all their articles. The address stays /author/{{ author.slug }}.</small></p>
+                            <p><small>This changes all their articles. The address is /author/{{ author.slug }}. It follows the name, and the old one leads there.</small></p>
                             <p class="actions"><button type="submit">Save</button></p>
                         </form>
                     </details>

@@ -21,8 +21,8 @@ use Edict\Site\Settings;
 final readonly class Export
 {
     public const FORMAT = 'edict-export';
-    /** 3 added authors, 4 translations. An older Edict would drop them without a word, so it must refuse. */
-    public const VERSION = 4;
+    /** 3 added authors, 4 translations, 5 authors' old addresses. An older Edict would drop them without a word, so it must refuse. */
+    public const VERSION = 5;
 
     public function __construct(
         private Articles $articles,

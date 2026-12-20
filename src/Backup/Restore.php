@@ -29,7 +29,7 @@ use Edict\Site\Settings;
  *
  * @phpstan-type MediaRow array{id: int, sha256: string, kind: string, extension: string, bytes: int, name: string, width: int|null, height: int|null, created: int, poster: float|null}
  * @phpstan-type ArticleRow array{id: int, kind: string, status: string, slug: string, lang: string, title: string, teaser: string, body: string, tags: list<string>, cover: int|null, coverAlt: string, published: int|null, revised: int|null, updated: int, created: int, deleted: int|null, comments: string, oldSlugs: list<string>, draft: string|null, author: string|null, translation: int|null}
- * @phpstan-type AuthorRow array{slug: string, name: string, bio: string, ai: bool}
+ * @phpstan-type AuthorRow array{slug: string, name: string, bio: string, ai: bool, oldSlugs: list<string>}
  */
 final readonly class Restore
 {
@@ -231,6 +231,7 @@ final readonly class Restore
             throw new RestoreRefused('The export has no authors list.');
         }
         $rows = [];
+        $taken = [];
         foreach ($list as $n => $raw) {
             $where = 'Author entry ' . ($n + 1);
             $slug = is_array($raw) ? ($raw['slug'] ?? null) : null;
@@ -246,7 +247,19 @@ final readonly class Restore
             if (!is_bool($isAi)) {
                 throw new RestoreRefused("$where doesn't say whether it is an AI.");
             }
-            $rows[$slug] = ['slug' => $slug, 'name' => $name, 'bio' => $bio, 'ai' => $isAi];
+            // Since version 5.
+            $oldSlugs = $raw['old_slugs'] ?? [];
+            if (!is_array($oldSlugs) || !array_is_list($oldSlugs)) {
+                throw new RestoreRefused("$where has an invalid list of old addresses.");
+            }
+            foreach ([$slug, ...$oldSlugs] as $address) {
+                if (!is_string($address) || !Slugs::isValid($address) || isset($taken[$address])) {
+                    throw new RestoreRefused("$where has an invalid old address, or one that another author has.");
+                }
+                $taken[$address] = true;
+            }
+            /** @var list<string> $oldSlugs */
+            $rows[$slug] = ['slug' => $slug, 'name' => $name, 'bio' => $bio, 'ai' => $isAi, 'oldSlugs' => $oldSlugs];
         }
 
         return $rows;
@@ -548,10 +561,16 @@ final readonly class Restore
             'INSERT INTO author (slug, name, bio, is_ai, created_at) VALUES (?, ?, ?, ?, to_timestamp(?))
              ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, bio = EXCLUDED.bio, is_ai = EXCLUDED.is_ai RETURNING id',
         );
+        $redirect = $this->pdo->prepare(
+            'INSERT INTO author_redirect (old_slug, author_id) VALUES (?, ?) ON CONFLICT (old_slug) DO UPDATE SET author_id = EXCLUDED.author_id',
+        );
         $ids = [];
         foreach ($authors as $slug => $row) {
             $insert->execute([$row['slug'], $row['name'], $row['bio'], $row['ai'] ? 'true' : 'false', $this->clock->now()]);
             $ids[$slug] = (int) $insert->fetchColumn();
+            foreach ($row['oldSlugs'] as $old) {
+                $redirect->execute([$old, $ids[$slug]]);
+            }
         }
 
         return $ids;
