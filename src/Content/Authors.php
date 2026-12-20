@@ -85,12 +85,20 @@ final readonly class Authors
     }
 
     /**
-     * Changes what readers see on all the author's articles. The address stays.
+     * Changes what readers see on all the author's articles. The address follows the name
+     * until readers have seen one of them, unless another author has it. Then it stays.
      */
     public function update(int $id, string $name, string $bio, bool $isAi): void
     {
         $clean = Accounts::cleanName($name) ?? throw new \InvalidArgumentException('Unusable author name');
-        $this->pdo->prepare('UPDATE author SET name = ?, bio = ?, is_ai = ? WHERE id = ?')->execute([$clean, self::cleanBio($bio), $isAi ? 'true' : 'false', $id]);
+        $slug = Slugs::fromText($clean);
+        $this->pdo->prepare(
+            'UPDATE author w SET name = ?, bio = ?, is_ai = ?,
+                    slug = CASE WHEN EXISTS (SELECT 1 FROM article a WHERE a.author_id = w.id AND a.published_at <= to_timestamp(?))
+                                  OR EXISTS (SELECT 1 FROM author o WHERE o.slug = ? AND o.id <> w.id)
+                           THEN w.slug ELSE ? END
+             WHERE w.id = ?',
+        )->execute([$clean, self::cleanBio($bio), $isAi ? 'true' : 'false', $this->clock->now(), $slug, $slug, $id]);
     }
 
     /**

@@ -270,9 +270,33 @@ final class AuthorFlowTest extends DbTestCase
         self::assertStringContainsString('by PATCH: dev (AI)', (string) $this->get('/admin/articles', $cookies)->getBody());
         self::assertStringContainsString('<strong>PATCH: dev (AI)</strong>', (string) $this->get("/admin/articles/{$article['id']}", $cookies)->getBody());
 
-        // A new name shows everywhere; the address stays.
+        // A new name shows everywhere.
         $this->adminPost($cookies, "/admin/authors/$author->id", ['name' => 'PATCH: builder', 'bio' => '', 'ai' => 'yes']);
-        self::assertSame('PATCH: builder (AI)', $this->service(Authors::class)->findBySlug('patch-dev')?->label());
+        self::assertSame('PATCH: builder (AI)', $this->service(Authors::class)->find($author->id)?->label());
+    }
+
+    public function testTheAddressFollowsTheNameUntilReadersHaveSeenAnArticle(): void
+    {
+        $authors = $this->service(Authors::class);
+        $authors->create('Televsior dev', '', true);
+        $id = $authors->findBySlug('televsior-dev')?->id;
+        self::assertNotNull($id);
+        $token = $this->service(ApiTokens::class)->create($this->adminId, 'Test', true, $id);
+        self::data($this->api('POST', '', ['title' => 'Draft', 'lang' => 'en', 'markdown' => 'Text.'], $token), 201);
+
+        $authors->update($id, 'Televisor dev', '', true);
+        self::assertSame('televisor-dev', $authors->find($id)?->slug);
+
+        $authors->create('Someone', '', true);
+        $authors->update($id, 'Someone', '', true);
+        self::assertSame('televisor-dev', $authors->find($id)?->slug, 'that address is taken');
+
+        $article = $this->publish($token, 'Seen');
+        $authors->update($id, 'Televisor', '', true);
+        self::assertSame('televisor-dev', $authors->find($id)?->slug);
+        $this->service(Articles::class)->unpublish($article);
+        $authors->update($id, 'Televisor', '', true);
+        self::assertSame('televisor-dev', $authors->find($id)?->slug, 'readers may have linked to it');
     }
 
     public function testAnAuthorWithArticlesStaysAndOneWithoutTakesItsTokensAlong(): void

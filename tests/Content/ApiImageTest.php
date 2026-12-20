@@ -165,6 +165,16 @@ final class ApiImageTest extends DbTestCase
         self::assertSame(1, $this->number('SELECT count(*) FROM media'));
     }
 
+    public function testTheContentTypeDoesNotMatter(): void
+    {
+        // What curl and Python send by default, and what else is read before the upload gets it.
+        foreach (['application/x-www-form-urlencoded', 'application/json', 'text/xml', 'image/png'] as $type) {
+            $bytes = self::PNG . "a=b&c=$type";
+            $id = self::id(self::data($this->upload($bytes, headers: ['Content-Type' => $type]), 201));
+            self::assertSame($id, $this->service(MediaLibrary::class)->findBySha(hash('sha256', $bytes))['id'] ?? null, $type);
+        }
+    }
+
     public function testAnImageOfSeveralChunksArrivesWhole(): void
     {
         $bytes = self::PNG . str_repeat('0123456789abcdef', intdiv(MediaLibrary::CHUNK_BYTES, 16) + 100);

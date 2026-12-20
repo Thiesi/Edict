@@ -31,6 +31,8 @@ final readonly class ApiImageController
         if (!is_resource($body) || $stream === false) {
             return self::json($response->withStatus(400), ['error' => 'The image could not be read. Please send it again.']);
         }
+        // Sent as a form or as JSON, which some clients do by default, it has been read once already.
+        rewind($body);
         // Counted while reading, since the body doesn't know its size before. One byte too many is enough to tell.
         $size = (int) stream_copy_to_stream($body, $stream, ApiImages::MAX_BYTES + 1);
         if ($size === 0) {
