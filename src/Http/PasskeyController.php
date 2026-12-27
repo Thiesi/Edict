@@ -34,6 +34,7 @@ final readonly class PasskeyController
         private LoginThrottle $throttle,
         private Config $config,
         private SecurityNotice $notices,
+        private SilentLoginCookie $silentLogin,
     ) {}
 
     public function loginOptions(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -86,7 +87,7 @@ final readonly class PasskeyController
         }
         $token = $this->sessions->create($userId, SessionStore::ADMIN_TTL);
 
-        return self::json($this->sessionCookie->set($response, $token, SessionStore::ADMIN_TTL), ['redirect' => '/admin']);
+        return self::json($this->silentLogin->clear($this->sessionCookie->set($response, $token, SessionStore::ADMIN_TTL)), ['redirect' => '/admin']);
     }
 
     public function manage(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface

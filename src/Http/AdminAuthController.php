@@ -89,7 +89,7 @@ final readonly class AdminAuthController
         }
         $token = $this->sessions->create($userId, SessionStore::ADMIN_TTL);
 
-        return self::redirect($this->cookie->set($response, $token, SessionStore::ADMIN_TTL), '/admin');
+        return self::redirect($this->silentLogin->clear($this->cookie->set($response, $token, SessionStore::ADMIN_TTL)), '/admin');
     }
 
     public function dashboard(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -170,7 +170,7 @@ final readonly class AdminAuthController
             $this->sessions->destroy($session);
         }
 
-        return self::redirect($this->silentLogin->set($this->cookie->clear($response)), '/admin/login');
+        return self::redirect($this->silentLogin->markSignedOut($this->cookie->clear($response)), '/admin/login');
     }
 
     public function logoutEverywhere(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -180,7 +180,7 @@ final readonly class AdminAuthController
             $this->sessions->destroyAllForUser($session->userId);
         }
 
-        return self::redirect($this->silentLogin->set($this->cookie->clear($response)), '/admin/login');
+        return self::redirect($this->silentLogin->markSignedOut($this->cookie->clear($response)), '/admin/login');
     }
 
     private function renderLogin(ServerRequestInterface $request, ResponseInterface $response, ?string $error): ResponseInterface

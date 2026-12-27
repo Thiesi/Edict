@@ -17,9 +17,9 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Signs in a reader, or the admin, who is already signed in at the NETWORK XXIII
- * central login, without a prompt: once per browser session, on a public page or the
- * admin sign-in page, and only when the central login's hint cookie is there. Everyone else, crawlers included, never sees
- * a redirect. The callback (OAuthController) brings the visitor back to the same
+ * central login, without a prompt: at most every ten minutes, not after signing out here,
+ * on a public page or the admin sign-in page, and only when the central login's hint
+ * cookie is there. Everyone else, crawlers included, never sees a redirect. The callback (OAuthController) brings the visitor back to the same
  * page, signed in or anonymous as before, and never shows an error.
  */
 final readonly class SilentLogin implements MiddlewareInterface
@@ -48,7 +48,7 @@ final readonly class SilentLogin implements MiddlewareInterface
             ->withHeader('Location', $this->client->authorizationUrl($provider, $flow))
             ->withHeader('Cache-Control', 'no-store');
 
-        return $this->marker->set($this->flowCookie->set($response, $flow));
+        return $this->marker->markTried($this->flowCookie->set($response, $flow));
     }
 
     /**
@@ -60,7 +60,7 @@ final readonly class SilentLogin implements MiddlewareInterface
         return $request->getMethod() === 'GET'
             && !$request->getAttribute(SessionMiddleware::ATTRIBUTE) instanceof Session
             && SilentLoginCookie::hinted($request)
-            && !$this->marker->tried($request)
+            && !$this->marker->holdsBack($request)
             && $this->flowCookie->read($request) === null
             && in_array($request->getHeaderLine('Sec-Fetch-Mode'), ['', 'navigate'], true)
             && in_array($request->getHeaderLine('Sec-Fetch-Dest'), ['', 'document'], true)

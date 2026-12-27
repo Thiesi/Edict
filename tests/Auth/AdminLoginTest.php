@@ -78,6 +78,7 @@ final class AdminLoginTest extends DbTestCase
         $cookie = $response->getHeaderLine('Set-Cookie');
         self::assertStringContainsString('HttpOnly', $cookie);
         self::assertStringContainsString('SameSite=Lax', $cookie);
+        self::assertStringContainsString('edict_sso_tried=; Path=/; Max-Age=0', $cookie, 'an earlier sign-out no longer holds back the silent check');
 
         $dashboard = $this->get('/admin', [self::COOKIE => self::tokenFrom($response)]);
         self::assertSame(200, $dashboard->getStatusCode());
