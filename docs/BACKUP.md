@@ -19,6 +19,7 @@ Left out on purpose:
 - **Comments, likes and reader accounts.** They belong to people who signed in with Google or Twitch, so they are personal data. Only the host's database backup keeps them.
 - **View counts.** They are statistics, not content. Only the host's database backup keeps them; a restored site starts counting from zero.
 - **Published versions (revisions).** Up to 20 per article would make the file many times larger. A restored article starts with an empty version history.
+- **Uploaded themes.** Keep their packages. The host's database backup has them too. If the site used one, a restored site shows Decree until you upload the package again; then it goes back to it by itself.
 - **Media variants** (thumbnails, transcodes, posters, site icons). The worker makes them again from the originals.
 
 Version 1 files (exports before this format had a version) hold only articles and tags.

@@ -51,13 +51,13 @@ final class Settings
     /** @var array<string, mixed>|null */
     private ?array $values = null;
 
-    public function __construct(private readonly \PDO $pdo) {}
+    public function __construct(private readonly \PDO $pdo, private readonly ThemeCatalog $themes) {}
 
     public function site(): SiteSettings
     {
         if ($this->loaded === null) {
             $values = $this->values();
-            $theme = is_string($values['theme'] ?? null) && Themes::exists($values['theme']) ? $values['theme'] : Themes::DEFAULT;
+            $theme = is_string($values['theme'] ?? null) && $this->themes->exists($values['theme']) ? $values['theme'] : Themes::DEFAULT;
             $this->loaded = new SiteSettings(
                 $theme,
                 self::text($values['title'] ?? null, 'Edict'),
@@ -147,7 +147,7 @@ final class Settings
      */
     public function preview(?string $theme): void
     {
-        $this->preview = $theme !== null && Themes::exists($theme) ? $theme : null;
+        $this->preview = $theme !== null && $this->themes->exists($theme) ? $theme : null;
     }
 
     /**
@@ -180,7 +180,7 @@ final class Settings
 
     public function applyTheme(string $theme): bool
     {
-        if (!Themes::exists($theme)) {
+        if (!$this->themes->exists($theme)) {
             return false;
         }
         $this->store(['theme' => $theme]);
