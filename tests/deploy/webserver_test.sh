@@ -118,7 +118,7 @@ header content-security-policy "$site/" | grep -q "script-src 'self'" || fail "t
 
 # Plain HTTP only redirects, except for renewing the certificate.
 is "redirect" "$(header location "http://localhost:$http/archive?page=2")" "https://localhost/archive?page=2"
-[ "$(status "http://localhost:$http/.well-known/acme-challenge/x")" != 301 ] || fail "certificate renewal is redirected"
+is "certificate renewal" "$(status "http://localhost:$http/.well-known/acme-challenge/x")" 404
 
 # The code and the settings stay out of reach.
 for path in /.env /../.env /%2e%2e/.env /composer.json /vendor/autoload.php /bin/edict; do
@@ -164,7 +164,7 @@ done
 
 # A picture of 15 MB gets through to Edict, which then asks for the token.
 head -c 15000000 /dev/zero >"$work/large"
-is "a large upload" "$(status -X POST -H 'Expect:' -H 'Content-Type: image/png' --data-binary "@$work/large" "$site/api/images?name=x.png")" 401
+is "a large upload" "$(status -T "$work/large" "$site/api/images?name=x.png")" 401
 
 if grep -qiE 'PHP (warning|fatal|deprecated)' "$work/apache.log" "$work/fpm.log"; then
     fail "problems in the logs"
