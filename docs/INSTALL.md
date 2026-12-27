@@ -16,8 +16,6 @@ How Edict's own site is deployed is described in [DEPLOY.md](DEPLOY.md). You don
 - **libvips** and **ffmpeg** for pictures, sound and video.
 - More than 5 GB of free disk space. Edict refuses uploads when less would be left (`MEDIA_MIN_FREE_BYTES`).
 
-For building Edict, on the server or on any other Linux machine: Git, [Composer 2](https://getcomposer.org/) and [Node.js](https://nodejs.org/) 24.
-
 ## 1. Packages
 
 ```sh
@@ -68,21 +66,23 @@ Keep a copy of `APP_SECRET` somewhere safe. Without it, your authenticator app s
 
 Everything else is optional and explained in [`.env.example`](../.env.example): sign-in for readers, mail and media limits.
 
-## 5. Build and install
+## 5. Edict itself
+
+Download the [newest release](https://github.com/Thiesi/Edict/releases/latest) and check that it arrived whole:
 
 ```sh
-git clone https://github.com/Thiesi/Edict.git
-cd Edict
-sh scripts/build-release.sh "$(git rev-parse HEAD)"
+curl -fLO https://github.com/Thiesi/Edict/releases/latest/download/edict.tar.gz
+curl -fLO https://github.com/Thiesi/Edict/releases/latest/download/SHA256SUMS
+sha256sum -c SHA256SUMS
 ```
 
-This leaves one file, `.scratch/release/edict-<commit>.tar.gz`, with everything Edict needs to run. Copy it to the server if you built it elsewhere. Then, as root:
+Then, as root:
 
 ```sh
 umask 022
 release=/srv/edict/releases/$(date +%Y-%m-%d)
 mkdir "$release"
-tar -xzf edict-<commit>.tar.gz -C "$release" --no-same-owner
+tar -xzf edict.tar.gz -C "$release" --no-same-owner
 basename "$release" >"$release/RELEASE"
 ln -s /srv/edict/env "$release/.env"
 
@@ -101,7 +101,7 @@ Get a certificate first, while Apache still shows its default page:
 certbot certonly --webroot -w /var/www/html -d blog.example.org --deploy-hook "systemctl reload apache2"
 ```
 
-Copy the three example files from the [`deploy/examples`](../deploy/examples) folder:
+Copy the three example files from `/srv/edict/current/deploy/examples` ([also here](../deploy/examples)):
 
 | File | To |
 |---|---|
@@ -152,9 +152,19 @@ Put the app's ID and secret into `/srv/edict/env`. The buttons appear once both 
 
 **Writing from outside.** [API.md](API.md) describes the HTTP API for articles.
 
+**Building it yourself.** Instead of downloading a release, you can build one on any Linux machine with Git, PHP, [Composer 2](https://getcomposer.org/) and [Node.js](https://nodejs.org/) 24:
+
+```sh
+git clone https://github.com/Thiesi/Edict.git
+cd Edict
+sh scripts/build-release.sh "$(git rev-parse HEAD)"
+```
+
+The result is `.scratch/release/edict-<commit>.tar.gz`.
+
 ## Updating
 
-Read what changed, back up the database, and repeat step 5 with a new folder name. Then restart php-fpm, so that it lets go of the old code:
+Read what changed on the [releases page](https://github.com/Thiesi/Edict/releases), back up the database, and repeat step 5 with a new folder name. Then restart php-fpm, so that it lets go of the old code:
 
 ```sh
 systemctl restart php8.4-fpm

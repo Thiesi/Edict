@@ -1,0 +1,76 @@
+name: Release
+
+# Actions → "Release" → Run workflow, from main. Publishes a build for people who host
+# Edict themselves (docs/INSTALL.md): the exact bundle that CI built and deployed to
+# staging, nothing is rebuilt. Creates the tag v<version> and a GitHub release with the
+# titles of the pull requests since the last one. It doesn't deploy anything.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, as a date such as 2026.12.27 (a second one that day is 2026.12.27.1)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      # Creates the tag and the release.
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Find what staging runs now
+        id: find
+        run: |
+          set -eu
+          if ! printf '%s' "$VERSION" | grep -Eqx '20[0-9]{2}\.(0[1-9]|1[0-2])\.(0[1-9]|[12][0-9]|3[01])(\.[1-9][0-9]?)?'; then
+              echo "::error::The version is a date such as 2026.12.27"
+              exit 1
+          fi
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+              echo "::error::v$VERSION exists already"
+              exit 1
+          fi
+          run=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.head_sha)"')
+          run_id=${run% *}
+          sha=${run#* }
+          staged=$(gh api "repos/$GH_REPO/actions/runs/$run_id/jobs" --jq '[.jobs[] | select(.name == "deploy-staging" and .conclusion == "success")] | length')
+          if [ "$staged" != 1 ]; then
+              echo "::error::The newest build on main was not deployed to staging successfully"
+              exit 1
+          fi
+          echo "run_id=$run_id" >>"$GITHUB_OUTPUT"
+          echo "sha=$sha" >>"$GITHUB_OUTPUT"
+
+      - name: Publish it
+        env:
+          RUN_ID: ${{ steps.find.outputs.run_id }}
+          SHA: ${{ steps.find.outputs.sha }}
+        run: |
+          set -eu
+          gh run download "$RUN_ID" --name "edict-$SHA" --dir "$RUNNER_TEMP/bundle"
+          mkdir "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          # The same name every time, so that "latest" has one address.
+          mv "$RUNNER_TEMP/bundle/edict-$SHA.tar.gz" edict.tar.gz
+          test "$(tar -xzOf edict.tar.gz BUILD_SHA)" = "$SHA"
+          tar -tzf edict.tar.gz | grep -qx THIRD-PARTY.txt
+          sha256sum edict.tar.gz >SHA256SUMS
+          gh release create "v$VERSION" edict.tar.gz SHA256SUMS --target "$SHA" --title "Edict $VERSION" --generate-notes \
+              --notes "How to install or update: [docs/INSTALL.md](https://github.com/$GH_REPO/blob/v$VERSION/docs/INSTALL.md)"
+          echo "Released v$VERSION from $SHA" >>"$GITHUB_STEP_SUMMARY"

@@ -52,6 +52,8 @@ gh workflow run production-deploy.yml --repo Thiesi/Edict -f commit=<sha>
 gh workflow run production-rollback.yml --repo Thiesi/Edict
 ```
 
+**Releases for others:** Actions → "Release" → Run workflow, from `main`, with a version such as `2026.12.27`. It publishes the bundle staging runs now as a GitHub release, for people who follow [INSTALL.md](INSTALL.md). It deploys nothing.
+
 **GitHub setup (owner):** an environment `production` with the owner as required reviewer and deployments restricted to `main`, holding the secret `EDICT_PRODUCTION_DEPLOY_KEY`. It's a separate key from staging's, and lives only there.
 
 ## Host setup for staging
