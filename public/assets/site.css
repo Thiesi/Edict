@@ -548,6 +548,13 @@ a.button-primary {
     text-decoration: none;
 }
 
+/* A mark the theme brings (Themes::MARKS), such as the network's. The theme places it. */
+.theme-mark img {
+    display: block;
+    width: auto;
+    height: 3rem;
+}
+
 .site-description {
     margin: 0.25rem 0 0;
     color: var(--muted);
