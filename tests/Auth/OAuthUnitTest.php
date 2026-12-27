@@ -92,18 +92,22 @@ final class OAuthUnitTest extends TestCase
         self::assertFalse(FlowState::begin('networkxxiii', '/x', null, 123, retried: true)->retried, 'only a silent check retries');
     }
 
-    public function testTheSilentMarkerIsASessionCookieWithTheHostPrefix(): void
+    public function testTheSilentMarkerHasTheHostPrefixAndEndsByItselfAfterACheck(): void
     {
         $marker = new SilentLoginCookie(Config::fromEnvironment('/x', ['APP_ENV' => 'production', 'APP_SECRET' => str_repeat('k', 32)]));
-        $header = $marker->set(new Response())->getHeaderLine('Set-Cookie');
 
-        self::assertSame('__Host-edict_sso_tried=1; Path=/; HttpOnly; SameSite=Lax; Secure', $header);
+        self::assertSame('__Host-edict_sso_tried=tried; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure', $marker->markTried(new Response())->getHeaderLine('Set-Cookie'));
+        self::assertSame('__Host-edict_sso_tried=out; Path=/; HttpOnly; SameSite=Lax; Secure', $marker->markSignedOut(new Response())->getHeaderLine('Set-Cookie'), 'a session cookie');
+        self::assertSame('__Host-edict_sso_tried=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure', $marker->clear(new Response())->getHeaderLine('Set-Cookie'));
 
         $request = (new ServerRequestFactory())->createServerRequest('GET', '/');
         self::assertFalse(SilentLoginCookie::hinted($request));
         self::assertTrue(SilentLoginCookie::hinted($request->withCookieParams(['nx_sso_hint' => '1'])));
-        self::assertFalse($marker->tried($request->withCookieParams(['edict_sso_tried' => '1'])), 'without the prefix, another subdomain could have set it');
-        self::assertTrue($marker->tried($request->withCookieParams(['__Host-edict_sso_tried' => '1'])));
+        self::assertFalse($marker->holdsBack($request));
+        self::assertFalse($marker->holdsBack($request->withCookieParams(['edict_sso_tried' => 'out'])), 'without the prefix, another subdomain could have set it');
+        self::assertTrue($marker->holdsBack($request->withCookieParams(['__Host-edict_sso_tried' => 'tried'])));
+        self::assertTrue($marker->holdsBack($request->withCookieParams(['__Host-edict_sso_tried' => 'out'])));
+        self::assertFalse($marker->holdsBack($request->withCookieParams(['__Host-edict_sso_tried' => '1'])), 'the old marker, which some browsers kept for weeks');
     }
 
     public function testChallengeMatchesRfc7636Example(): void

@@ -47,6 +47,7 @@ final readonly class OAuthController
         private SecurityNotice $notices,
         private ApiTokenController $apiTokens,
         private ThemeCatalog $themes,
+        private SilentLoginCookie $silentLogin,
     ) {}
 
     public function showLogin(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -235,7 +236,7 @@ final readonly class OAuthController
         $hint = $previous !== null && $previous !== $identity->provider ? '&last=' . $previous : '';
         $target = $account['created'] ? '/account?notice=welcome' . $hint : $flow->next;
 
-        return self::redirect($this->sessionCookie->set($response, $token, $ttl), $target);
+        return self::redirect($this->silentLogin->clear($this->sessionCookie->set($response, $token, $ttl)), $target);
     }
 
     /**
