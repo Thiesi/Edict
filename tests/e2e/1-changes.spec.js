@@ -45,7 +45,7 @@ test('shows what changed since publishing, and discards it', async ({ page }) =>
     expect(result.violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id}: ${node.target.join(' ')}`))).toEqual([]);
 
     await page.goto('/admin/articles');
-    await page.getByRole('link', { name: 'changes pending: see what changed in Changing my mind' }).click();
+    await page.getByRole('link', { name: /see what changed in Changing my mind/ }).click();
     await page.getByLabel('Discard for good').check();
     await page.getByRole('button', { name: 'Discard changes' }).click();
     await expect(page.getByText('Changes discarded.')).toBeVisible();
