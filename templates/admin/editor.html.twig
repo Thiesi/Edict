@@ -11,6 +11,7 @@
             <span id="save-status" role="status" data-state="saved">Up to date</span>
             <span id="word-count" class="editor-count" aria-live="off"></span>
             <span class="editor-bar-end">
+                {% if not article.deletedAt %}<a class="button button-quiet" id="changes" href="/admin/articles/{{ article.id }}/changes"{% if not article.hasPendingChanges %} hidden{% endif %}>What changed</a>{% endif %}
                 <a class="button button-quiet" id="preview" href="/admin/articles/{{ article.id }}/preview" target="_blank" rel="noopener">Preview</a>
                 {% if article.isLive and not article.deletedAt %}<a class="button button-quiet" href="/{{ article.slug }}" target="_blank" rel="noopener">View</a>{% endif %}
                 <a class="button button-quiet" href="#details-start">Details</a>
@@ -57,6 +58,7 @@
             <details><summary>Show that text</summary><pre id="restore-text"></pre></details>
         </div>
         <p id="editor-errors" class="editor-banner" role="alert" hidden></p>
+        {% if discarded and not article.hasPendingChanges %}<p class="editor-banner" role="status">Changes discarded. This is the published version again.</p>{% endif %}
         {% if restored %}<p class="editor-banner" role="status">The version is in the draft now. Check it, then publish to make it live.</p>{% endif %}
         {% if article.deletedAt %}<p class="editor-banner">This is in the trash. Restore it from the list to publish it.</p>{% endif %}
 
@@ -191,7 +193,7 @@
             {% endif %}
             <div class="editor-fate">
                 <p>
-                    Status: <strong>{% if article.scheduled %}scheduled for <time datetime="{{ article.publishedAt|article_iso }}">{{ article.publishedAt|admin_datetime }}</time>{% else %}{{ article.status }}{% endif %}</strong>{% if article.hasPendingChanges %}, with changes readers don't see yet{% endif %}.
+                    Status: <strong>{% if article.scheduled %}scheduled for <time datetime="{{ article.publishedAt|article_iso }}">{{ article.publishedAt|admin_datetime }}</time>{% else %}{{ article.status }}{% endif %}</strong><span id="pending-note"{% if not article.hasPendingChanges %} hidden{% endif %}>, with changes readers don't see yet</span>.
                 </p>
                 {% if not article.deletedAt %}
                     {% if article.isPublished %}

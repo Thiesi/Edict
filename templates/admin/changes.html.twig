@@ -1,0 +1,65 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% set section = article.kind == 'page' ? 'pages' : 'articles' %}
+
+{% block title %}What changed · {{ article.workingTitle }} · Edict{% endblock %}
+
+{% block main %}
+    <header class="page-head">
+        <h1>What changed</h1>
+        <a class="button" href="/admin/articles/{{ article.id }}">Back to the editor</a>
+    </header>
+    {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
+    {% if fields or blocks %}
+        <p class="page-lede">
+            “{{ article.title }}”: the draft beside the version readers {{ article.scheduled ? 'will see' : 'see' }}.
+            <del>Struck through</del> is what goes, <ins>underlined</ins> is what is new once you publish it from the editor.
+        </p>
+        {% if fields %}
+            <section class="panel" aria-labelledby="fields-heading">
+                <h2 class="card-label" id="fields-heading">Details</h2>
+                <dl class="changes-fields">
+                    {% for field in fields %}
+                        <div>
+                            <dt>{{ field.label }}</dt>
+                            <dd>{% if field.before == '' %}<span class="changes-none">Empty before</span>{% else %}<del>{{ field.before }}</del>{% endif %}</dd>
+                            <dd>{% if field.after == '' %}<span class="changes-none">Empty now</span>{% else %}<ins>{{ field.after }}</ins>{% endif %}</dd>
+                        </div>
+                    {% endfor %}
+                </dl>
+            </section>
+        {% endif %}
+        {% if blocks %}
+            <section class="panel" aria-labelledby="text-heading">
+                <h2 class="card-label" id="text-heading">Text</h2>
+                <p><small>Formatting is written as signs: **bold**, *italic*, [link](address).</small></p>
+                <ol class="changes-text">
+                    {% for block in blocks %}
+                        {% if block.kind == 'skipped' %}
+                            <li class="changes-skipped">{{ block.count == 1 ? '1 unchanged block' : block.count ~ ' unchanged blocks' }}</li>
+                        {% else %}
+                            <li class="changes-{{ block.kind }}">
+                                <span class="changes-label">{{ block.label }}: {{ {same: 'unchanged', removed: 'removed', added: 'new', changed: 'changed'}[block.kind] }}{% if block.layout %}, in its layout only{% endif %}</span>
+                                <div>{% for part in block.parts %}{% if part.kind == 'removed' %}<del>{{ part.text }}</del>{% elseif part.kind == 'added' %}<ins>{{ part.text }}</ins>{% else %}{{ part.text }}{% endif %}{% endfor %}</div>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+                </ol>
+            </section>
+        {% endif %}
+        <section class="panel" aria-labelledby="discard-heading">
+            <h2 class="card-label" id="discard-heading">Discard changes</h2>
+            <p>The draft goes back to the published version. Readers notice nothing, and the changes above can't be brought back.</p>
+            <form method="post" action="/admin/articles/{{ article.id }}/changes/discard">
+                <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+                <input type="hidden" name="version" value="{{ article.draftVersion }}">
+                <label class="check"><input type="checkbox" name="confirm" value="yes" required> Discard for good</label>
+                <button class="button-danger" type="submit">Discard changes</button>
+            </form>
+        </section>
+    {% elseif article.isPublished %}
+        <p class="empty">Nothing differs. Readers {{ article.scheduled ? 'will see' : 'see' }} “{{ article.title }}” as it is in the editor.</p>
+    {% else %}
+        <p class="empty">This isn't published, so there is nothing to compare it with.</p>
+    {% endif %}
+{% endblock %}

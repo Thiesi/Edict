@@ -230,6 +230,10 @@ body {
     color: var(--muted);
 }
 
+.editor-bar a[hidden] {
+    display: none;
+}
+
 .editor-bar a.button-quiet:hover {
     color: var(--ink);
 }

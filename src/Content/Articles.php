@@ -83,9 +83,11 @@ final readonly class Articles
     /**
      * Autosave. Never touches the live columns.
      *
+     * @param string|null $draftJson null if nothing differs from what is published (see Article::draftFor)
+     *
      * @return int|null the new version, or null if another editor saved in between or the article is in the trash
      */
-    public function saveDraft(int $id, int $version, string $writer, string $draftJson): ?int
+    public function saveDraft(int $id, int $version, string $writer, ?string $draftJson): ?int
     {
         $stmt = $this->pdo->prepare(
             'UPDATE article SET draft = ?, draft_version = draft_version + 1, draft_writer = ?, updated_at = to_timestamp(?)
@@ -272,6 +274,30 @@ final readonly class Articles
                  SELECT id FROM article_revision WHERE article_id = ? ORDER BY id DESC LIMIT ?
              )',
         )->execute([$articleId, $articleId, self::KEEP_REVISIONS]);
+    }
+
+    /**
+     * Drops the changes readers don't see yet. An open editor's next save is refused, so
+     * it can't bring them back unnoticed.
+     *
+     * @return bool false if the draft is no longer the version that was looked at
+     */
+    public function discardDraft(int $id, int $version): bool
+    {
+        return $this->transaction(function () use ($id, $version): bool {
+            $stmt = $this->pdo->prepare(
+                "UPDATE article SET draft = NULL, draft_version = draft_version + 1, draft_writer = NULL, updated_at = to_timestamp(?)
+                 WHERE id = ? AND draft_version = ? AND status = 'published' AND deleted_at IS NULL",
+            );
+            $stmt->execute([$this->clock->now(), $id, $version]);
+            if ($stmt->rowCount() !== 1) {
+                return false;
+            }
+            // The draft a preview link showed is gone.
+            $this->endPreviewLink($id);
+
+            return true;
+        });
     }
 
     /**
@@ -676,11 +702,24 @@ final readonly class Articles
         $stmt = $this->pdo->prepare(
             'SELECT ' . self::COLUMNS . " FROM article a
              WHERE a.deleted_at IS NULL AND (a.status <> 'published' OR a.draft IS NOT NULL)
-             ORDER BY a.updated_at DESC, a.id DESC LIMIT ?",
+             ORDER BY a.updated_at DESC, a.id DESC LIMIT ? OFFSET ?",
         );
-        $stmt->execute([$limit]);
+        $unfinished = [];
+        for ($offset = 0; count($unfinished) < $limit; $offset += $limit) {
+            $stmt->execute([$limit, $offset]);
+            $page = $this->all($stmt);
+            foreach ($page as $article) {
+                // A stored draft may say just what is published.
+                if (!$article->isPublished() || $article->hasPendingChanges()) {
+                    $unfinished[] = $article;
+                }
+            }
+            if (count($page) < $limit) {
+                break;
+            }
+        }
 
-        return $this->all($stmt);
+        return array_slice($unfinished, 0, $limit);
     }
 
     /**

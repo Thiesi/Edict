@@ -112,6 +112,8 @@ return static function (App $app): void {
         $group->get('/articles/{id:[0-9]+}', [ArticleAdminController::class, 'edit']);
         $group->post('/articles/{id:[0-9]+}/autosave', [ArticleAdminController::class, 'autosave']);
         $group->get('/articles/{id:[0-9]+}/preview', [ArticleAdminController::class, 'preview']);
+        $group->get('/articles/{id:[0-9]+}/changes', [ArticleAdminController::class, 'changes']);
+        $group->post('/articles/{id:[0-9]+}/changes/discard', [ArticleAdminController::class, 'discardChanges']);
         $group->post('/articles/{id:[0-9]+}/preview-link', [PreviewLinkController::class, 'create']);
         $group->post('/articles/{id:[0-9]+}/preview-link/stop', [PreviewLinkController::class, 'stop']);
         $group->post('/articles/{id:[0-9]+}/publish', [ArticleAdminController::class, 'publish']);

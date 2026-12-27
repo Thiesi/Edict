@@ -546,6 +546,69 @@ legend {
     text-align: center;
 }
 
+/* What changed: the draft beside the published version. Never colour alone: one is struck through, the other underlined. */
+.admin del,
+.admin ins {
+    border-radius: 3px;
+    background: var(--idle-bg);
+    color: var(--idle);
+    text-decoration-thickness: 1px;
+}
+
+.admin ins {
+    background: var(--ok-bg);
+    color: var(--ok);
+    text-underline-offset: 0.2em;
+}
+
+.changes-fields {
+    margin: 0;
+}
+
+.changes-fields > div {
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--line);
+}
+
+.changes-fields dt,
+.changes-label {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.changes-fields dd {
+    margin: var(--space-1) 0 0;
+    overflow-wrap: anywhere;
+}
+
+.changes-none,
+.changes-skipped {
+    color: var(--muted);
+}
+
+.changes-text {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.changes-text > li {
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--line);
+}
+
+.changes-text > li > div {
+    margin-top: var(--space-1);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.changes-skipped {
+    font-size: 0.85rem;
+    text-align: center;
+}
+
 /* Panels and cards. */
 .panel {
     margin: 0 0 var(--space-4);
@@ -764,6 +827,10 @@ form.inline {
 .pill-held {
     background: var(--warn-bg);
     color: var(--warn);
+}
+
+a.pill:hover {
+    text-decoration-thickness: 2px;
 }
 
 /* Published, but not live until its time: the published colour as an outline only. */

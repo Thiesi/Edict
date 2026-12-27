@@ -173,7 +173,7 @@ final readonly class ArticleApiController
         if (!array_key_exists('translation', $data) || array_diff(array_keys($data), ['translation', 'version']) !== []) {
             // Without a version it works only if this token wrote the draft last.
             $version = is_int($data['version'] ?? null) ? $data['version'] : -1;
-            if ($this->articles->saveDraft($article->id, $version, $token->writer(), $input->toJson()) === null) {
+            if ($this->articles->saveDraft($article->id, $version, $token->writer(), $article->draftFor($input)) === null) {
                 return self::conflict($response);
             }
         }

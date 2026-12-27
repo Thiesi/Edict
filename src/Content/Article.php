@@ -111,9 +111,21 @@ final readonly class Article
         return $this->deletedAt === null && ($this->publishedAt === null || $this->scheduled);
     }
 
+    /**
+     * Whether publishing would change anything. A draft alone doesn't mean that: typing a
+     * word and taking it back leaves one too.
+     */
     public function hasPendingChanges(): bool
     {
-        return $this->isPublished() && $this->draftJson !== null;
+        return $this->isPublished() && $this->draftJson !== null && !$this->input()->changesNothingIn($this->liveInput());
+    }
+
+    /**
+     * What to store when this is saved: nothing if it is just what is published already.
+     */
+    public function draftFor(ArticleInput $input): ?string
+    {
+        return $this->isPublished() && $input->changesNothingIn($this->liveInput()) ? null : $input->toJson();
     }
 
     /**

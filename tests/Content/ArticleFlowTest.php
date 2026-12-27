@@ -758,6 +758,84 @@ final class ArticleFlowTest extends DbTestCase
         self::assertFalse($this->service(Articles::class)->find($id)?->hasPendingChanges());
     }
 
+    public function testSavingJustWhatIsPublishedLeavesNoPendingChanges(): void
+    {
+        $id = $this->published();
+
+        $changed = $this->save($id, ['title' => 'Hello Worlds']);
+        self::assertTrue(((array) json_decode((string) $changed->getBody(), true))['pending']);
+
+        // The word is taken back. An empty address keeps the one it has, and tags have no order.
+        $back = $this->save($id, ['tags' => 'web, PHP']);
+        self::assertSame(200, $back->getStatusCode());
+        self::assertFalse(((array) json_decode((string) $back->getBody(), true))['pending']);
+        self::assertNull($this->articleById($id)->draftJson);
+        self::assertStringNotContainsString('changes pending', (string) $this->get('/admin/articles', $this->admin)->getBody());
+    }
+
+    public function testAStoredDraftThatDiffersInNothingIsNotShownAsPending(): void
+    {
+        $id = $this->published();
+        $other = $this->published(['title' => 'Really changed']);
+        $this->save($other, ['title' => 'Really changed now']);
+        // As left behind by versions that stored every draft.
+        $stmt = $this->pdo->prepare('UPDATE article SET draft = ?::jsonb, updated_at = now() WHERE id = ?');
+        $stmt->execute([$this->articleById($id)->liveInput()->toJson(), $id]);
+
+        self::assertNotNull($this->articleById($id)->draftJson);
+        self::assertFalse($this->articleById($id)->hasPendingChanges());
+        $unfinished = $this->service(Articles::class)->unfinished(1);
+        self::assertSame([$other], array_column($unfinished, 'id'), 'it takes nobody\'s place in the list either');
+        self::assertStringContainsString('Nothing differs', (string) $this->get("/admin/articles/$id/changes", $this->admin)->getBody());
+    }
+
+    public function testTheChangesPageShowsWhatReadersDoNotSeeYet(): void
+    {
+        $id = $this->published();
+        $this->save($id, ['title' => 'Hello <b>Moon</b>', 'body' => json_decode(Doc::text("First paragraph\n\nSecond long paragraph"), true)]);
+
+        self::assertStringContainsString("/admin/articles/$id/changes", (string) $this->get('/admin/articles', $this->admin)->getBody());
+        $page = (string) $this->get("/admin/articles/$id/changes", $this->admin)->getBody();
+        self::assertStringContainsString('<del>Hello World</del>', $page);
+        self::assertStringContainsString('<ins>Hello &lt;b&gt;Moon&lt;/b&gt;</ins>', $page);
+        self::assertStringContainsString('Second <ins>long </ins>paragraph', $page);
+        self::assertStringNotContainsString('Teaser', $page);
+
+        self::assertSame('/admin/login', $this->get("/admin/articles/$id/changes")->getHeaderLine('Location'));
+    }
+
+    public function testDiscardingBringsBackThePublishedVersion(): void
+    {
+        $id = $this->published();
+        $this->save($id, ['title' => 'Regrettable']);
+        $seen = $this->articleById($id)->draftVersion;
+
+        self::assertSame(422, $this->adminPost("/admin/articles/$id/changes/discard", ['version' => (string) $seen])->getStatusCode());
+        self::assertTrue($this->articleById($id)->hasPendingChanges(), 'not without the tick');
+
+        $this->save($id, ['title' => 'Even newer']);
+        self::assertSame(409, $this->adminPost("/admin/articles/$id/changes/discard", ['version' => (string) $seen, 'confirm' => 'yes'])->getStatusCode());
+        self::assertSame('Even newer', $this->articleById($id)->input()->title, 'text that was not on the page stays');
+
+        $open = $this->articleById($id)->draftVersion;
+        $response = $this->adminPost("/admin/articles/$id/changes/discard", ['version' => (string) $open, 'confirm' => 'yes']);
+        self::assertSame("/admin/articles/$id?discarded=1", $response->getHeaderLine('Location'));
+        self::assertSame('Hello World', $this->articleById($id)->input()->title);
+        self::assertNull($this->articleById($id)->revisedAt, 'nothing changed for readers');
+
+        $late = $this->adminPost("/admin/articles/$id/autosave", ['version' => $open, 'writer' => 'test-tab', 'draft' => ['title' => 'Regrettable'] + self::defaults()]);
+        self::assertSame(409, $late->getStatusCode(), 'an editor still open cannot bring it back unnoticed');
+    }
+
+    public function testADraftThatWasNeverPublishedCannotBeDiscarded(): void
+    {
+        $id = $this->saved();
+        $version = (string) $this->articleById($id)->draftVersion;
+
+        self::assertSame(409, $this->adminPost("/admin/articles/$id/changes/discard", ['version' => $version, 'confirm' => 'yes'])->getStatusCode());
+        self::assertSame('Hello World', $this->articleById($id)->input()->title);
+    }
+
     public function testPublishRefusesAStaleVersion(): void
     {
         $id = $this->saved();

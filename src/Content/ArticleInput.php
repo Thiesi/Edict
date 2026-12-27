@@ -80,36 +80,32 @@ final readonly class ArticleInput
         return $this->title === $other->title
             && $this->lang === $other->lang
             && $this->teaser === $other->teaser
-            && self::sorted(Body::decode($this->body)) === self::sorted(Body::decode($other->body))
+            && Body::comparable($this->body) === Body::comparable($other->body)
             && $this->cover === $other->cover
             && $this->coverAlt === $other->coverAlt
-            && self::tagNames($this) === self::tagNames($other);
+            && $this->tagSlugs() === $other->tagSlugs();
     }
 
     /**
-     * The database hands JSON back with its keys reordered; the content is the same.
+     * Whether publishing it would change nothing at all, the address included.
      */
-    private static function sorted(mixed $value): mixed
+    public function changesNothingIn(self $live): bool
     {
-        if (!is_array($value)) {
-            return $value;
-        }
-        if (!array_is_list($value)) {
-            ksort($value);
-        }
-
-        return array_map(self::sorted(...), $value);
+        return ($this->slug === '' || $this->slug === $live->slug) && $this->sameContentAs($live);
     }
 
     /**
-     * @return list<string> in a fixed order: the order they were typed in doesn't matter
+     * In a fixed order, as the order they were typed in doesn't matter. Nor does the
+     * spelling: a tag keeps the name it first got.
+     *
+     * @return list<string>
      */
-    private static function tagNames(self $input): array
+    public function tagSlugs(): array
     {
-        $names = array_column($input->tagList(), 'name');
-        sort($names);
+        $slugs = array_column($this->tagList(), 'slug');
+        sort($slugs);
 
-        return $names;
+        return $slugs;
     }
 
     /**
