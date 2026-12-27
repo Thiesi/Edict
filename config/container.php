@@ -21,7 +21,7 @@ use Edict\Services;
 use Edict\Site\Look;
 use Edict\Site\Settings;
 use Edict\Site\SiteSettings;
-use Edict\Site\Themes;
+use Edict\Site\ThemeCatalog;
 use Edict\SystemClock;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Slim\Psr7\Factory\ResponseFactory;
@@ -96,9 +96,10 @@ return [
         $twig->addFunction(new TwigFunction('site_look', static fn(): Look => $services->get(Look::class)));
         // For the admin menu's badge. Asked only by admin pages, so nobody else pays for the query.
         $twig->addFunction(new TwigFunction('admin_held_comments', static fn(): int => $services->get(Comments::class)->heldCount()));
-        $twig->addFunction(new TwigFunction('theme_icons', static fn(string $id): ?array => Themes::icons($id, $config->projectDir . '/public')));
-        $twig->addFunction(new TwigFunction('theme_mark', static fn(string $id): ?array => Themes::mark($id, $config->projectDir . '/public')));
-        $twig->addFunction(new TwigFunction('theme_name', static fn(string $id): string => Themes::ALL[$id]['name'] ?? $id));
+        $twig->addFunction(new TwigFunction('theme_stylesheet', static fn(string $id): string => $services->get(ThemeCatalog::class)->stylesheet($id)));
+        $twig->addFunction(new TwigFunction('theme_icons', static fn(string $id): ?array => $services->get(ThemeCatalog::class)->icons($id)));
+        $twig->addFunction(new TwigFunction('theme_mark', static fn(string $id): ?array => $services->get(ThemeCatalog::class)->mark($id)));
+        $twig->addFunction(new TwigFunction('theme_name', static fn(string $id): string => $services->get(ThemeCatalog::class)->name($id)));
         $twig->addFilter(new TwigFilter('article_date', ArticleDate::format(...)));
         $twig->addFilter(new TwigFilter('article_iso', ArticleDate::iso(...)));
         $twig->addFilter(new TwigFilter('admin_datetime', ArticleDate::adminDateTime(...)));

@@ -16,7 +16,7 @@ final readonly class Look
 {
     private const LOGO_WIDTHS = [480, 960];
 
-    public function __construct(private Settings $settings, private \PDO $pdo) {}
+    public function __construct(private Settings $settings, private \PDO $pdo, private ThemeCatalog $themes) {}
 
     /**
      * The accent for this theme, in light and dark, or null for the theme's own.
@@ -26,7 +26,7 @@ final readonly class Look
     public function accent(string $theme): ?array
     {
         $colour = $this->settings->site()->accent;
-        $backgrounds = Themes::BACKGROUNDS[$theme] ?? null;
+        $backgrounds = $this->themes->backgrounds($theme);
         if ($colour === '' || $backgrounds === null) {
             return null;
         }
@@ -43,7 +43,7 @@ final readonly class Look
     public function headerAccent(string $theme): ?array
     {
         $colour = $this->settings->site()->accent;
-        $backgrounds = Themes::headerBackgrounds($theme);
+        $backgrounds = $this->themes->headerBackgrounds($theme);
         if ($colour === '' || $backgrounds === null) {
             return null;
         }
@@ -71,13 +71,13 @@ final readonly class Look
     }
 
     /**
-     * Changes whenever the colour does, so the stylesheet can be cached for good.
+     * Changes whenever the colour or the theme does, so the stylesheet can be cached for good.
      */
-    public function accentVersion(): ?string
+    public function accentVersion(string $theme): ?string
     {
         $colour = $this->settings->site()->accent;
 
-        return $colour === '' ? null : substr(hash('sha256', $colour), 0, 12);
+        return $colour === '' ? null : substr(hash('sha256', $colour . $this->themes->revision($theme)), 0, 12);
     }
 
     /**

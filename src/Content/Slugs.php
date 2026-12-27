@@ -14,7 +14,7 @@ final class Slugs
 
     private const RESERVED = [
         'account', 'admin', 'api', 'archive', 'assets', 'auth', 'author', 'comments', 'favicon', 'feed', 'healthz', 'index',
-        'login', 'logout', 'media', 'page', 'preview', 'robots', 'search', 'sitemap', 'tag', 'tags', 'votes',
+        'login', 'logout', 'media', 'page', 'preview', 'robots', 'search', 'sitemap', 'tag', 'tags', 'themes', 'votes',
     ];
 
     private const TRANSLITERATION = [

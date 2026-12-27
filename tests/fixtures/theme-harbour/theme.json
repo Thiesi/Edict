@@ -1,0 +1,14 @@
+{
+    "format": 1,
+    "id": "harbour",
+    "name": "Harbour",
+    "version": "2026.12.1",
+    "about": "The made-up Harbour Collective’s look: night blue, with its lighthouse in the header.",
+    "mark": {
+        "href": "https://harbour.example/",
+        "alt": "Harbour Collective",
+        "width": 40,
+        "height": 40,
+        "home": "The Log"
+    }
+}

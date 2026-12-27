@@ -35,8 +35,9 @@
     {% if meta.feed is defined %}<link rel="alternate" type="application/atom+xml" title="{{ meta.feed.title }}" href="{{ meta.feed.url }}">{% endif %}
     <link rel="stylesheet" href="/assets/site.css?v={{ asset_version }}">
     <link rel="stylesheet" href="/assets/providers/providers.css?v={{ asset_version }}">
-    <link rel="stylesheet" href="/assets/build/themes/{{ site.theme }}.css?v={{ asset_version }}">
-    {% if look.accentVersion %}<link rel="stylesheet" href="/accent.css?theme={{ site.theme }}&amp;v={{ look.accentVersion }}">{% endif %}
+    <link rel="stylesheet" href="{{ theme_stylesheet(site.theme) }}">
+    {% set accent = look.accentVersion(site.theme) %}
+    {% if accent %}<link rel="stylesheet" href="/accent.css?theme={{ site.theme }}&amp;v={{ accent }}">{% endif %}
 {% endblock %}
 
 {# The admin's own icon first, then the theme's (the previewed one in a preview), then Edict's seal. #}
@@ -48,9 +49,9 @@
         <link rel="icon" href="{{ icons[192] }}" sizes="192x192" type="image/png">
         <link rel="apple-touch-icon" href="{{ icons[180] }}">
     {% elseif themed %}
-        <link rel="icon" href="{{ themed.svg }}?v={{ asset_version }}" type="image/svg+xml">
-        <link rel="icon" href="{{ themed.png }}?v={{ asset_version }}" sizes="192x192" type="image/png">
-        <link rel="apple-touch-icon" href="{{ themed.touch }}?v={{ asset_version }}">
+        <link rel="icon" href="{{ themed.svg }}" type="image/svg+xml">
+        <link rel="icon" href="{{ themed.png }}" sizes="192x192" type="image/png">
+        <link rel="apple-touch-icon" href="{{ themed.touch }}">
     {% else %}
         {{ parent() }}
     {% endif %}
@@ -63,12 +64,12 @@
     <header class="site-header">
         <div class="site-header-inner">
             {% set logo = look.logo %}
-            {# A theme's own mark, such as the network's on the station theme, where the admin set no logo. #}
+            {# An uploaded theme's own mark, where the admin set no logo. #}
             {% set mark = logo ? null : theme_mark(site.theme) %}
-            {% if mark %}<a class="theme-mark" href="{{ mark.href }}"><img src="{{ mark.src }}?v={{ asset_version }}" width="{{ mark.width }}" height="{{ mark.height }}" alt="{{ mark.alt }}"></a>{% endif %}
+            {% if mark %}<a class="theme-mark" href="{{ mark.href }}"><img src="{{ mark.src }}" width="{{ mark.width }}" height="{{ mark.height }}" alt="{{ mark.alt }}"></a>{% endif %}
             <p class="site-title{% if logo %} has-logo{% endif %}"><a href="/">
                 {%- if logo %}<img class="site-logo" src="{{ logo.src }}"{% if logo.srcset %} srcset="{{ logo.srcset }}" sizes="12rem"{% endif %} width="{{ logo.width }}" height="{{ logo.height }}" alt="{{ site.logoOnly ? site.title : '' }}">{% endif -%}
-                {%- if not logo %}{{ mark ? mark.home : site.title }}{% elseif not site.logoOnly %}<span class="site-name">{{ site.title }}</span>{% endif -%}
+                {%- if not logo %}{{ mark.home|default(site.title) }}{% elseif not site.logoOnly %}<span class="site-name">{{ site.title }}</span>{% endif -%}
             </a></p>
             {% if site.description %}<p class="site-description">{{ site.description }}</p>{% endif %}
             <div class="site-header-bar">

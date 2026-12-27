@@ -6,7 +6,7 @@ namespace Edict\Site;
 
 /**
  * The themes in this release. Each is a folder in themes/ with its stylesheet and
- * fonts, built into public/assets/build/themes/. New themes arrive as code.
+ * fonts, built into public/assets/build/themes/. Uploaded ones join them in ThemeCatalog.
  */
 final class Themes
 {
@@ -22,7 +22,6 @@ final class Themes
         'zine' => ['name' => 'Zine', 'character' => 'Loud: big type, high contrast, an asymmetrical layout, unapologetic colour.'],
         'blueprint' => ['name' => 'Blueprint', 'character' => 'A drawing sheet: grid paper, a title block, numbered sections and figures. For how-it-works writing.'],
         'gallery' => ['name' => 'Gallery', 'character' => 'Pictures first: a wall of covers, wide images, type the size of a wall label. Posts without a picture hang as labels.'],
-        'station' => ['name' => 'Station', 'character' => 'NETWORK XXIII’s own look: near-black steel, the network’s mark and type. Dark only, as on the station.'],
     ];
 
     /**
@@ -40,8 +39,6 @@ final class Themes
         'zine' => ['light' => '#fffdf2', 'dark' => '#0d0d0d'],
         'blueprint' => ['light' => '#f3f6fb', 'dark' => '#0f2747'],
         'gallery' => ['light' => '#f2f1ee', 'dark' => '#121214'],
-        // Dark in both, by the station's decision.
-        'station' => ['light' => '#09090b', 'dark' => '#09090b'],
     ];
 
     /**
@@ -89,31 +86,6 @@ final class Themes
         }
 
         return $icons;
-    }
-
-    /**
-     * A mark a theme brings in public/assets/themes/<id>/mark.svg, linked to where it
-     * belongs: the station's theme carries the network's, as every station service does.
-     * Beside it, `home` names this site in the header, where its title would only repeat
-     * the mark. The admin's own logo comes first, and then the title stays.
-     *
-     * @var array<string, array{href: string, alt: string, width: int, height: int, home: string}>
-     */
-    public const MARKS = [
-        'station' => ['href' => 'https://networkxxiii.de/', 'alt' => 'NETWORK XXIII station', 'width' => 150, 'height' => 48, 'home' => 'Edict'],
-    ];
-
-    /**
-     * @return array{src: string, href: string, alt: string, width: int, height: int, home: string}|null
-     */
-    public static function mark(string $id, string $publicDir): ?array
-    {
-        $mark = self::MARKS[$id] ?? null;
-        if ($mark === null || !self::exists($id) || !is_file($publicDir . '/assets/themes/' . $id . '/mark.svg')) {
-            return null;
-        }
-
-        return ['src' => '/assets/themes/' . $id . '/mark.svg'] + $mark;
     }
 
     public static function exists(string $id): bool

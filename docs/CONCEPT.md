@@ -216,12 +216,13 @@ The site's look is a theme, and you change it with one click in the admin area. 
 
 **How it works:**
 - **Choosing:** the admin area shows every theme with a picture and a live preview of the real site, visible only to you, before you apply it. The choice lives in `setting`.
-- **Light and dark:** every theme has both, following the reader's system setting. The one exception is Station, which is dark in both, as the station decided for itself.
+- **Light and dark:** every theme has both, following the reader's system setting. An uploaded theme may have one look for both.
 - **Readers** see the theme you chose. They can't pick their own.
 - **Fonts are self-hosted**, with nothing loaded from Google Fonts or other third parties. Embedding those can get a German site into legal trouble, and it would leak readers' IP addresses.
 - **Everything else follows the theme:** media players, comment threads, error pages and feed links are styled from the same tokens, so no theme leaves a page half-finished. The editor keeps its own neutral look.
 - **No dead ends.** Every page offers a next step. A refused request gets the themed error page, with Back when the visitor came from a page of this site; a stale form says to go back and reload. Sign-in returns to the page that needed it, and deleting an account ends on the home page with a notice.
-- **Deliberately not included:** uploading themes, a theme marketplace, a visual theme editor, or themes with their own PHP or templates. Those would be a plugin system, which §4.3 rules out. New themes arrive as code in a release.
+- **Themes from outside** (decided 2026-12-27): the admin can upload a theme as a package, for a look that doesn't belong in the public code, such as a brand's. It is a look and nothing more: a stylesheet, fonts, a site icon and a mark for the header, all checked, kept in the database and served from this site. The format is in [THEMES.md](THEMES.md).
+- **Deliberately not included:** a theme marketplace, a visual theme editor, or themes with their own PHP, scripts or templates. Those would be a plugin system, which §4.3 rules out.
 
 **Default themes at launch**, six that differ clearly from each other:
 
@@ -234,7 +235,7 @@ The site's look is a theme, and you change it with one click in the admin area. 
 | **Terminal** | Monospace and retro: dark by default, phosphor colours, for the nerdy articles |
 | **Zine** | Loud: big type, high contrast, asymmetrical layout, unapologetic colour |
 
-Added later: **Blueprint** (a drawing sheet), **Gallery** (pictures first) and **Station** (NETWORK XXIII's own look, with the network's mark linked to NETWORKXXIII.de, decided 2026-12-27). A theme can bring its own site icon and, where it belongs to a place, its own mark (`Themes::MARKS`), with a word for this site beside it in the header only: Station says "Edict" there, while the feed, the page titles and the footer keep the site's title; the admin's own logo and icon still come first.
+Added later: **Blueprint** (a drawing sheet) and **Gallery** (pictures first). A theme can bring its own site icon. An uploaded one can also bring a mark for the header, linked to where the site belongs, with a word for this site beside it; the feed, the page titles and the footer keep the site's title. The admin's own logo and icon still come first.
 
 **Accessibility is a requirement for every theme:** WCAG AA contrast in light and dark, visible focus, and readable at 200% zoom. Browser tests check all six.
 

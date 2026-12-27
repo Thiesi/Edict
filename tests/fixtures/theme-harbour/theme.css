@@ -1,0 +1,20 @@
+/* Harbour: the smallest theme that is one. "url(https://example.org/)" in a comment is no address. */
+:root {
+    color-scheme: dark;
+    --bg: #102030;
+    --fg: #e8eef4;
+    --accent: #ffd479;
+}
+
+body {
+    background: var(--bg);
+    color: var(--fg);
+}
+
+a {
+    color: var(--accent);
+}
+
+.site-title::before {
+    content: "· ";
+}

@@ -14,9 +14,13 @@ use Edict\Media\JobQueue;
 use Edict\Media\MediaError;
 use Edict\Media\MediaLibrary;
 use Edict\Site\Look;
+use Edict\Site\Package\InstalledThemes;
+use Edict\Site\Package\ThemeArchive;
+use Edict\Site\Package\ThemePackage;
+use Edict\Site\Package\ThemeRefused;
 use Edict\Site\Settings;
 use Edict\Site\SiteSettings;
-use Edict\Site\Themes;
+use Edict\Site\ThemeCatalog;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
@@ -35,6 +39,8 @@ final readonly class SiteController
         private Look $look,
         private MediaLibrary $library,
         private JobQueue $jobs,
+        private ThemeCatalog $themes,
+        private InstalledThemes $installed,
     ) {}
 
     public function themes(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -115,14 +121,19 @@ final readonly class SiteController
     /**
      * @param array<string, string> $errors
      * @param array<mixed>|null $form
+     * @param list<string> $problems with an uploaded theme
      */
-    private function themesPage(ServerRequestInterface $request, ResponseInterface $response, array $errors, ?array $form): ResponseInterface
+    private function themesPage(ServerRequestInterface $request, ResponseInterface $response, array $errors, ?array $form, array $problems = []): ResponseInterface
     {
         $site = $this->settings->site();
         $query = $request->getQueryParams();
 
         return $this->html($request, $response, 'admin/themes.html.twig', [
-            'themes' => Themes::ALL,
+            'themes' => $this->themes->all(),
+            'uploads_supported' => ThemeArchive::supported(),
+            'upload_problems' => $problems,
+            'uploaded' => ($query['uploaded'] ?? null) === '1',
+            'removed' => ($query['removed'] ?? null) === '1',
             'current' => $site->theme,
             'applied' => ($query['applied'] ?? null) === '1',
             'saved' => ($query['saved'] ?? null) === '1',
@@ -151,6 +162,58 @@ final readonly class SiteController
         }
 
         return $response->withStatus(303)->withHeader('Location', '/admin/themes?applied=1');
+    }
+
+    /**
+     * Adds a theme from a package, or replaces the one with its id. Nothing changes for
+     * readers until it is applied, unless it is the one in use.
+     */
+    public function uploadTheme(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $file = $request->getUploadedFiles()['package'] ?? null;
+
+        try {
+            $this->installed->store(ThemePackage::fromFiles(ThemeArchive::read(self::packagePath($file))));
+        } catch (ThemeRefused $e) {
+            return $this->themesPage($request, $response->withStatus(422), [], null, $e->problems);
+        }
+
+        return $response->withStatus(303)->withHeader('Location', '/admin/themes?uploaded=1#uploaded-themes');
+    }
+
+    /**
+     * Where PHP put the upload. It is only read, never moved into place.
+     *
+     * @throws ThemeRefused
+     */
+    private static function packagePath(mixed $file): string
+    {
+        if (!$file instanceof UploadedFileInterface || $file->getError() === UPLOAD_ERR_NO_FILE) {
+            throw new ThemeRefused(['Please choose a theme package, a ZIP file.']);
+        }
+        if ($file->getError() === UPLOAD_ERR_INI_SIZE || $file->getError() === UPLOAD_ERR_FORM_SIZE) {
+            throw new ThemeRefused(['The package is larger than this server accepts (' . ini_get('upload_max_filesize') . ').']);
+        }
+        $path = $file->getError() === UPLOAD_ERR_OK ? $file->getStream()->getMetadata('uri') : null;
+        if (!is_string($path) || !is_file($path)) {
+            throw new ThemeRefused(['The package did not arrive. Please try again.']);
+        }
+
+        return $path;
+    }
+
+    public function removeTheme(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $body = $request->getParsedBody();
+        $theme = is_array($body) ? ($body['theme'] ?? null) : null;
+        if (is_string($theme) && $theme === $this->settings->site()->theme) {
+            return $this->themesPage($request, $response->withStatus(422), [], null, ['This theme is in use. Please choose another one first.']);
+        }
+        if (is_string($theme)) {
+            $this->installed->remove($theme);
+        }
+
+        return $response->withStatus(303)->withHeader('Location', '/admin/themes?removed=1#uploaded-themes');
     }
 
     public function show(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
