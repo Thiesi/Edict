@@ -2,7 +2,7 @@
     "name": "thiesi/edict",
     "description": "Edict: a small, opinionated single-author CMS",
     "type": "project",
-    "license": "proprietary",
+    "license": "BSD-2-Clause",
     "require": {
         "php": "~8.3.0 || ~8.4.0",
         "ext-mbstring": "*",
