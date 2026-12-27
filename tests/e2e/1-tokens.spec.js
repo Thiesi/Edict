@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 
 import { PASSWORD, totp } from './helpers.js';
 
-const THEMES = ['decree', 'broadsheet', 'quiet', 'almanac', 'terminal', 'zine', 'blueprint', 'gallery'];
+const THEMES = ['decree', 'broadsheet', 'quiet', 'almanac', 'terminal', 'zine', 'blueprint', 'gallery', 'station'];
 
 // The way of a program that writes here: an author, a token for it, and an article through
 // the API. Its article goes to the trash at the end, so later tests don't meet it.

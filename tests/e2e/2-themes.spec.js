@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const THEMES = ['decree', 'broadsheet', 'quiet', 'almanac', 'terminal', 'zine', 'blueprint', 'gallery'];
+const THEMES = ['decree', 'broadsheet', 'quiet', 'almanac', 'terminal', 'zine', 'blueprint', 'gallery', 'station'];
 
 // The admin is signed in, so ?theme= previews each theme without applying it.
 for (const colorScheme of ['light', 'dark']) {
@@ -65,4 +65,25 @@ test('the theme picker shows every theme and applies one', async ({ page }) => {
     await page.goto('/admin/themes');
     await page.getByRole('button', { name: 'Use Decree' }).click();
     await expect(page.getByRole('status')).toContainText('Readers now see Decree');
+});
+
+// As on every station service: 48 px high, 10 px from the top, at the left edge of a
+// centred box 1180 px wide with 16 px inside; up to 620 px, 38 px high at 16/10 px.
+test('the station theme puts the network mark where every station service has it', async ({ page }) => {
+    for (const [width, height] of [[1280, 48], [390, 38]]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/?theme=station');
+        await expect(page.locator('.theme-mark')).toHaveAttribute('href', 'https://networkxxiii.de/');
+        const box = await page.locator('.theme-mark img').boundingBox();
+        // Without the space kept for a scroll bar, where the browser has one.
+        const page_width = await page.evaluate(() => document.body.getBoundingClientRect().width);
+        expect(Math.round(box.height)).toBe(height);
+        expect(Math.round(box.y)).toBe(10);
+        expect(box.x).toBeCloseTo(width > 620 ? (page_width - 1180) / 2 + 16 : 16, 0);
+        // The site's own name stays, as the way home.
+        await expect(page.locator('.site-title a')).toHaveAttribute('href', '/');
+    }
+
+    await page.goto('/?theme=quiet');
+    await expect(page.locator('.theme-mark')).toHaveCount(0);
 });

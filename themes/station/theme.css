@@ -1,0 +1,734 @@
+/*
+ * Station: NETWORK XXIII's own look, for Edict at Edict.NetWorkXXIII.de.
+ *
+ * Source: the station's stylesheet, NetWorkXXIII src/static/site.css (the Raza skin's
+ * tokens, .wrap, header.top, .brand, .btn, .prose and the footer), and its DESIGN.md:
+ * brand red only for the mark, steel blue for links and controls, amber for trouble.
+ * Chakra Petch for headings and controls, Outfit for every sentence, Share Tech Mono
+ * for what a machine prints. CUM, Secrets and OpsDeck copy the same frame.
+ *
+ * Dark only, by the station's decision: the same colours whatever the reader's system
+ * says, so --bg is set twice below only to say so.
+ *
+ * Fonts: SIL Open Font License 1.1, the licences next to them in fonts/.
+ */
+@font-face {
+    font-family: 'Chakra Petch';
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+    src: url('./fonts/chakra-petch-500.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Chakra Petch';
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+    src: url('./fonts/chakra-petch-600.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Chakra Petch';
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+    src: url('./fonts/chakra-petch-700.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Outfit';
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+    src: url('./fonts/outfit-variable.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Share Tech Mono';
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    src: url('./fonts/share-tech-mono.woff2') format('woff2');
+}
+
+:root {
+    color-scheme: dark;
+    --font-body: 'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-heading: 'Chakra Petch', 'Trebuchet MS', Arial, sans-serif;
+    --font-mono: 'Share Tech Mono', Consolas, 'Courier New', monospace;
+
+    /* The Raza skin. */
+    --brand: #cd2127;
+    --bg: #09090b;
+    --bg2: #0e0e11;
+    --surface: #131316;
+    --border: #2a2a30;
+    --field-line: #6e6e7a;
+    --fg: #d4d4d8;
+    --muted: #9696a2;
+    --accent: #9fb0c4;
+    --accent-fg: #0a0d12;
+    --warn: #e0b04a;
+    --ok: #5ad0a0;
+    --danger: var(--warn);
+    --focus: var(--accent);
+    --radius: 0;
+
+    --header-bg: var(--bg2);
+    --header-fg: var(--fg);
+    --header-accent: var(--accent);
+    --logo-plate: transparent;
+    --logo-plate-pad: 0;
+
+    /* As calm as the station's .prose: about 75 letters to a line, far below 72ch. */
+    --measure: 37rem;
+    --frame: 1180px;
+    --gutter: 16px;
+
+    --control-bg: var(--surface);
+    --control-fg: var(--fg);
+    --control-border: var(--field-line);
+    --field-bg: var(--bg2);
+    --field-fg: var(--fg);
+
+    /* Code in steel, green and amber; never the brand red. */
+    --code-keyword: #9fb0c4;
+    --code-string: #8fd3b0;
+    --code-number: #e0c07a;
+    --code-title: #c9d3df;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #09090b;
+    }
+}
+
+/* The place of a scroll bar stays free, so the mark is where it is on every page and service. */
+html {
+    background: var(--bg);
+    scrollbar-gutter: stable;
+    scroll-padding-top: 100px;
+}
+
+body {
+    font-size: 17px;
+    font-weight: 300;
+    line-height: 1.6;
+}
+
+::selection {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* Links in running text keep a fine underline: steel blue alone is too close to the text for WCAG. */
+a {
+    text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+}
+
+a:hover {
+    text-decoration-color: currentcolor;
+}
+
+/* Headings, menus and lists of links say what they are without it. */
+:is(.articles h2, .search-results h2, .related-title, .article-nav, .pager, .site-footer ul, .site-title) a {
+    text-decoration: none;
+}
+
+:is(.articles h2, .search-results h2, .related-title, .article-nav, .pager, .site-footer ul) a:hover {
+    text-decoration: underline;
+}
+
+:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.site-header :focus-visible {
+    outline-color: var(--focus);
+}
+
+strong,
+b {
+    font-weight: 600;
+}
+
+h1,
+h2,
+h3,
+h4 {
+    font-weight: 700;
+    line-height: 1.15;
+    text-wrap: balance;
+}
+
+/* ---------- The frame: header.top and .wrap ---------- */
+
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 9;
+    padding: 0;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg2) 88%, transparent);
+    backdrop-filter: blur(10px);
+}
+
+/* A centred box 1180 px wide with 16 px inside: the mark is 48 px high, 10 px from the top. */
+.site-header-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    max-width: var(--frame);
+    padding: 10px var(--gutter);
+}
+
+.theme-mark {
+    flex: none;
+}
+
+.theme-mark img {
+    display: block;
+    width: auto;
+    height: 48px;
+}
+
+.site-title {
+    font-family: var(--font-heading);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+.site-title.has-logo a {
+    gap: 12px;
+}
+
+.site-title a:hover {
+    text-decoration: none;
+}
+
+.site-description {
+    flex: 1 1 14rem;
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.site-header-bar {
+    flex: 0 1 auto;
+    gap: 8px 12px;
+    margin: 0 0 0 auto;
+}
+
+.site-nav ul {
+    gap: 4px;
+}
+
+.site-nav a,
+.site-nav button.nav-link {
+    display: inline-block;
+    padding: 6px 10px;
+    color: var(--fg);
+    font-family: var(--font-heading);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.site-nav a:hover,
+.site-nav button.nav-link:hover {
+    background: var(--surface);
+    text-decoration: none;
+}
+
+.site-header .site-search {
+    display: flex;
+    gap: 0;
+}
+
+.site-header .site-search input {
+    width: 10rem;
+    min-height: 40px;
+    border-right: 0;
+}
+
+.site-header .site-search button,
+.site-header .who {
+    min-height: 40px;
+}
+
+/* ---------- Buttons and fields: .btn ---------- */
+
+:where(button, input[type='submit'], input[type='button'], .button) {
+    padding: 10px 11px;
+    border-color: var(--border);
+    font-family: var(--font-heading);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+:where(button, input[type='submit'], input[type='button'], .button):where(:hover) {
+    border-color: var(--accent);
+    background: var(--surface);
+}
+
+:where(button, input[type='submit'], input[type='button'], .button):where(:active) {
+    background: var(--bg2);
+    transform: none;
+}
+
+:where(.button-primary) {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-fg);
+}
+
+:where(.button-primary):where(:hover) {
+    border-color: var(--fg);
+    background: var(--accent);
+}
+
+:where(.button-danger) {
+    border-color: var(--warn);
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='submit'], [type='button'], [type='hidden']), select, textarea) {
+    padding: 9px 10px;
+    font-size: 15px;
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='submit'], [type='button'], [type='hidden']), select, textarea):where(:hover, :focus) {
+    border-color: var(--accent);
+}
+
+/* ---------- Text: .prose ---------- */
+
+/* The body is a column of flex items: without a width, a short page would shrink them. */
+.site-content,
+.site-footer {
+    width: 100%;
+}
+
+.site-content {
+    padding-top: 36px;
+}
+
+article > h1,
+main > h1,
+.site-content h1 {
+    margin: 0 0 12px;
+    font-size: clamp(28px, 5vw, 40px);
+    letter-spacing: 0.01em;
+}
+
+article h2 {
+    margin: 36px 0 12px;
+    font-size: 22px;
+    letter-spacing: 0.02em;
+}
+
+article h3 {
+    margin: 28px 0 10px;
+    font-size: 18px;
+}
+
+article h4 {
+    margin: 24px 0 8px;
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+article :is(p, ul, ol) {
+    margin: 0 0 18px;
+}
+
+article li {
+    margin-bottom: 6px;
+}
+
+article li::marker {
+    color: var(--muted);
+}
+
+/* What a machine prints: dates, reading time, counts, labels. */
+.article-meta,
+.summary-meta,
+.related-meta,
+.article-nav time,
+.article-nav-label,
+.pager-count,
+.search-count,
+.comment-meta,
+.code-bar,
+.tags-label,
+.reading-time {
+    font-family: var(--font-mono);
+    font-weight: 400;
+}
+
+.article-meta,
+.summary-meta {
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 0.06em;
+}
+
+.teaser {
+    color: var(--muted);
+    font-size: 19px;
+    font-style: normal;
+    line-height: 1.5;
+}
+
+hr {
+    margin: 28px 0;
+}
+
+:not(pre) > code {
+    padding: 1px 5px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: var(--surface);
+    font-size: 0.92em;
+}
+
+pre {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 13.5px;
+}
+
+.code-bar {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.code-copy {
+    padding: 4px 10px;
+    font-size: 11px;
+}
+
+kbd {
+    padding: 0 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 0.9em;
+}
+
+/* A quote: a panel with a steel rule, as the station's blockquote; the mark stays small. */
+.quote {
+    padding: 16px 20px 16px 48px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+}
+
+.quote::before {
+    left: 14px;
+    font-size: 2.6rem;
+}
+
+.quote > figcaption {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+}
+
+.quote .quote {
+    background: var(--bg2);
+}
+
+th {
+    background: var(--surface);
+    font-family: var(--font-heading);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+th,
+td {
+    border-color: var(--border);
+}
+
+figcaption {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+mark {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+    color: var(--fg);
+}
+
+/* ---------- Lists: the log ---------- */
+
+.site-content .home-heading,
+.list-intro + h2 {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+.articles > li {
+    margin: 0;
+    padding: 22px 0;
+    border-top: 1px solid var(--border);
+}
+
+.articles > li:last-child {
+    border-bottom: 1px solid var(--border);
+}
+
+.articles h2 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    letter-spacing: 0.01em;
+}
+
+.articles h2 a,
+.search-results h2 a,
+.related-title a,
+.article-nav-title {
+    color: var(--fg);
+}
+
+.articles h2 a:hover,
+.search-results h2 a:hover {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.summary-teaser {
+    color: color-mix(in srgb, var(--fg) 82%, var(--muted));
+}
+
+.tags a,
+.lang-filter a {
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.tags a:hover,
+.lang-filter a:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.lang-filter [aria-current] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-fg);
+}
+
+.pager a {
+    font-family: var(--font-heading);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.empty {
+    border: 1px dashed var(--border);
+    color: var(--muted);
+}
+
+/* Reading aids: the next transmission. */
+.article-nav {
+    border-top: 1px solid var(--border);
+}
+
+.article-nav-label {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.article-nav-title,
+.related-title {
+    font-family: var(--font-heading);
+    font-weight: 600;
+}
+
+.related > h2 {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+/* ---------- Panels, notices, media, comments ---------- */
+
+.panel {
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, #17171b 0%, #111114 100%);
+}
+
+.panel > h2 {
+    font-size: 18px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.notice {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+}
+
+.notice-ok {
+    border-left-color: var(--ok);
+}
+
+/* Trouble is amber on the station, never red. */
+.notice-error,
+.comment-error {
+    border-left-color: var(--warn);
+}
+
+.audio-player,
+.file-card {
+    border: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.like-button[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-fg);
+}
+
+.comment-meta {
+    font-size: 13px;
+}
+
+.comment.is-pinned > .comment-body {
+    border-left-color: var(--accent);
+}
+
+.lightbox-dialog::backdrop {
+    background: rgb(5 5 7 / 0.92);
+}
+
+.lightbox-count {
+    font-family: var(--font-mono);
+}
+
+/* ---------- Footer ---------- */
+
+.site-footer {
+    max-width: var(--frame);
+    margin-top: 64px;
+    padding: 32px var(--gutter) 56px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 14.5px;
+}
+
+.site-footer ul {
+    gap: 6px 20px;
+}
+
+.site-footer a {
+    color: var(--accent);
+}
+
+.site-colophon {
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+}
+
+/* ---------- Up to 620 px: the mark 38 px high at 16/10 px ---------- */
+
+@media (max-width: 620px) {
+    /* On a phone the header scrolls away with the page: fixed, it would take a fifth of the screen. */
+    html {
+        scroll-padding-top: 0;
+    }
+
+    .site-header {
+        position: static;
+    }
+
+    .site-header-inner {
+        align-items: flex-start;
+        padding-block: 8px;
+    }
+
+    .theme-mark {
+        margin-top: 2px;
+    }
+
+    .theme-mark img {
+        height: 38px;
+    }
+
+    .site-title {
+        align-self: center;
+    }
+
+    .site-description {
+        flex-basis: 100%;
+        font-size: 11px;
+    }
+
+    .site-header-bar {
+        flex-basis: 100%;
+        justify-content: flex-start;
+        margin-left: 0;
+    }
+
+    .site-nav a,
+    .site-nav button.nav-link {
+        padding-inline: 6px;
+    }
+
+    .site-nav li:first-child a {
+        padding-left: 0;
+    }
+
+    .site-header .site-search input {
+        width: 9rem;
+    }
+
+    .site-content {
+        padding-top: 24px;
+    }
+}

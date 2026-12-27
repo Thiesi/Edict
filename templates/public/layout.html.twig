@@ -63,6 +63,9 @@
     <header class="site-header">
         <div class="site-header-inner">
             {% set logo = look.logo %}
+            {# A theme's own mark, such as the network's on the station theme, where the admin set no logo. #}
+            {% set mark = logo ? null : theme_mark(site.theme) %}
+            {% if mark %}<a class="theme-mark" href="{{ mark.href }}"><img src="{{ mark.src }}?v={{ asset_version }}" width="{{ mark.width }}" height="{{ mark.height }}" alt="{{ mark.alt }}"></a>{% endif %}
             <p class="site-title{% if logo %} has-logo{% endif %}"><a href="/">
                 {%- if logo %}<img class="site-logo" src="{{ logo.src }}"{% if logo.srcset %} srcset="{{ logo.srcset }}" sizes="12rem"{% endif %} width="{{ logo.width }}" height="{{ logo.height }}" alt="{{ site.logoOnly ? site.title : '' }}">{% endif -%}
                 {%- if not logo %}{{ site.title }}{% elseif not site.logoOnly %}<span class="site-name">{{ site.title }}</span>{% endif -%}

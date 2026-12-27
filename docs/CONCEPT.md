@@ -216,7 +216,7 @@ The site's look is a theme, and you change it with one click in the admin area. 
 
 **How it works:**
 - **Choosing:** the admin area shows every theme with a picture and a live preview of the real site, visible only to you, before you apply it. The choice lives in `setting`.
-- **Light and dark:** every theme has both, following the reader's system setting.
+- **Light and dark:** every theme has both, following the reader's system setting. The one exception is Station, which is dark in both, as the station decided for itself.
 - **Readers** see the theme you chose. They can't pick their own.
 - **Fonts are self-hosted**, with nothing loaded from Google Fonts or other third parties. Embedding those can get a German site into legal trouble, and it would leak readers' IP addresses.
 - **Everything else follows the theme:** media players, comment threads, error pages and feed links are styled from the same tokens, so no theme leaves a page half-finished. The editor keeps its own neutral look.
@@ -233,6 +233,8 @@ The site's look is a theme, and you change it with one click in the admin area. 
 | **Almanac** | Warm paper, a notebook feel, generous margins, friendly old-style type |
 | **Terminal** | Monospace and retro: dark by default, phosphor colours, for the nerdy articles |
 | **Zine** | Loud: big type, high contrast, asymmetrical layout, unapologetic colour |
+
+Added later: **Blueprint** (a drawing sheet), **Gallery** (pictures first) and **Station** (NETWORK XXIII's own look, with the network's mark linked to NETWORKXXIII.de, decided 2026-12-27). A theme can bring its own site icon and, where it belongs to a place, its own mark (`Themes::MARKS`); the admin's own logo and icon still come first.
 
 **Accessibility is a requirement for every theme:** WCAG AA contrast in light and dark, visible focus, and readable at 200% zoom. Browser tests check all six.
 
