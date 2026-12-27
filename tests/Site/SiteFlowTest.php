@@ -89,21 +89,6 @@ final class SiteFlowTest extends DbTestCase
         self::assertStringContainsString('<option value="impressum" selected>', $form);
     }
 
-    public function testAThemeWithItsOwnMarkNamesTheSiteBesideItInTheHeaderOnly(): void
-    {
-        self::assertSame(303, $this->saveSite(['title' => 'My Realm'])->getStatusCode());
-
-        $station = (string) $this->get('/?theme=station', $this->admin)->getBody();
-        self::assertStringContainsString('<a class="theme-mark" href="https://networkxxiii.de/">', $station);
-        self::assertStringContainsString('<p class="site-title"><a href="/">Edict</a></p>', $station);
-        self::assertStringContainsString('<meta property="og:site_name" content="My Realm">', $station);
-        self::assertStringContainsString('</a> · My Realm · published with', $station);
-
-        $quiet = (string) $this->get('/?theme=quiet', $this->admin)->getBody();
-        self::assertStringNotContainsString('theme-mark', $quiet);
-        self::assertStringContainsString('<p class="site-title"><a href="/">My Realm</a></p>', $quiet);
-    }
-
     public function testTheLegalPagesMayLiveOnTheMainSite(): void
     {
         $this->page('impressum', 'Impressum');

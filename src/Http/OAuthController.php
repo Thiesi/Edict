@@ -17,7 +17,7 @@ use Edict\Auth\SessionStore;
 use Edict\Config;
 use Edict\Http\Middleware\SessionMiddleware;
 use Edict\Mail\SecurityNotice;
-use Edict\Site\Themes;
+use Edict\Site\ThemeCatalog;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Exception\HttpNotFoundException;
@@ -46,13 +46,14 @@ final readonly class OAuthController
         private StepUp $stepUp,
         private SecurityNotice $notices,
         private ApiTokenController $apiTokens,
+        private ThemeCatalog $themes,
     ) {}
 
     public function showLogin(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $next = self::param($request->getQueryParams(), 'next');
         $session = self::session($request);
-        if ($session !== null && !self::previewsATheme($request, $session)) {
+        if ($session !== null && !$this->previewsATheme($request, $session)) {
             return self::redirect($response, FlowState::safeNext($next === '' ? '/account' : $next));
         }
 
@@ -382,11 +383,11 @@ final readonly class OAuthController
      * The admin looking at this page in another theme ("?theme=quiet", as in the theme
      * picker). Being signed in, they would otherwise never see the sign-in page.
      */
-    private static function previewsATheme(ServerRequestInterface $request, Session $session): bool
+    private function previewsATheme(ServerRequestInterface $request, Session $session): bool
     {
         $theme = $request->getQueryParams()['theme'] ?? null;
 
-        return $session->isAdmin && is_string($theme) && Themes::exists($theme);
+        return $session->isAdmin && is_string($theme) && $this->themes->exists($theme);
     }
 
     private static function session(ServerRequestInterface $request): ?Session

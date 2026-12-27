@@ -25,6 +25,7 @@ use Edict\Http\PreviewLinkController;
 use Edict\Http\PublicController;
 use Edict\Http\SecurityEventController;
 use Edict\Http\SiteController;
+use Edict\Http\ThemeController;
 use Edict\Http\VoteController;
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
@@ -48,6 +49,7 @@ return static function (App $app): void {
 
     $app->get('/login', [OAuthController::class, 'showLogin']);
     $app->get('/accent.css', [SiteController::class, 'accentCss']);
+    $app->get('/themes/{id:[a-z][a-z0-9-]+}/{revision:[0-9a-f]{16}}/{path:[A-Za-z0-9._/-]+}', [ThemeController::class, 'file']);
     $app->get('/auth/{provider}', [OAuthController::class, 'start']);
     $app->get('/auth/{provider}/callback', [OAuthController::class, 'callback']);
     // Google's Cross-Account Protection posts here when a Google account is at risk.
@@ -135,6 +137,8 @@ return static function (App $app): void {
         $group->get('/themes', [SiteController::class, 'themes']);
         $group->post('/themes', [SiteController::class, 'applyTheme']);
         $group->post('/themes/look', [SiteController::class, 'saveLook']);
+        $group->post('/themes/upload', [SiteController::class, 'uploadTheme']);
+        $group->post('/themes/remove', [SiteController::class, 'removeTheme']);
         $group->get('/site', [SiteController::class, 'show']);
         $group->post('/site', [SiteController::class, 'save']);
         $group->post('/site/legal/{which:imprint|privacy}', [SiteController::class, 'legalDraft']);

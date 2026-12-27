@@ -18,7 +18,8 @@
                 <div class="theme-preview"><iframe src="/?theme={{ id }}" title="Preview of {{ theme.name }}" loading="lazy" tabindex="-1"></iframe></div>
                 <div class="theme-about">
                     <h2>{{ theme.name }}{% if id == current %} <span class="pill pill-ok">in use</span>{% endif %}</h2>
-                    <p>{{ theme.character }}</p>
+                    {% if theme.character %}<p>{{ theme.character }}</p>{% endif %}
+                    {% if theme.version is not null %}<p><small>Uploaded, version {{ theme.version }}</small></p>{% endif %}
                     <div class="actions">
                         {% if id != current %}
                             <form method="post" action="/admin/themes">
@@ -28,11 +29,41 @@
                             </form>
                         {% endif %}
                         <a href="/?theme={{ id }}" target="_blank" rel="noopener">Open the preview</a>
+                        {% if theme.version is not null and id != current %}
+                            <form method="post" action="/admin/themes/remove">
+                                <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+                                <input type="hidden" name="theme" value="{{ id }}">
+                                <button class="button-small" type="submit">Remove {{ theme.name }}</button>
+                            </form>
+                        {% endif %}
                     </div>
                 </div>
             </li>
         {% endfor %}
     </ul>
+
+    <section class="look" id="uploaded-themes" aria-labelledby="uploaded-themes-heading">
+        <h2 class="look-heading" id="uploaded-themes-heading">Add a theme</h2>
+        <p class="page-lede">A theme package is a ZIP file with a stylesheet, its fonts and a description. Only upload one from somebody you trust: it can change how every page looks. <a href="https://github.com/Thiesi/Edict/blob/main/docs/THEMES.md" rel="noopener">How to make one</a></p>
+        {% if uploaded %}<p class="notice" role="status">Uploaded. You can look at it and use it above.</p>{% endif %}
+        {% if removed %}<p class="notice" role="status">Removed.</p>{% endif %}
+        {% if upload_problems %}
+            <div class="notice notice-error" role="alert">
+                <p>Nothing was changed:</p>
+                <ul>{% for problem in upload_problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+            </div>
+        {% endif %}
+        {% if uploads_supported %}
+            <form method="post" action="/admin/themes/upload" enctype="multipart/form-data">
+                <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+                <p class="field"><label>Theme package <input type="file" name="package" accept=".zip,application/zip"></label>
+                    <small>Up to 2 MB. A package with the same id replaces the theme that is here.</small></p>
+                <p class="actions"><button type="submit">Upload the theme</button></p>
+            </form>
+        {% else %}
+            <p><small>This server can’t read ZIP files. Uploading needs PHP’s zip extension.</small></p>
+        {% endif %}
+    </section>
 
     <section class="look" id="look" aria-labelledby="look-heading">
         <h2 class="look-heading" id="look-heading">Make it yours</h2>
