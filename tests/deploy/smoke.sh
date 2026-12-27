@@ -5,6 +5,7 @@
 # dev dependency. Usage: tests/deploy/smoke.sh <tarball> <database url>
 set -eu
 
+here=$(cd "$(dirname "$0")" && pwd)
 tarball=$(realpath "${1:?tarball}")
 database=${2:?database url}
 port=8098
@@ -120,3 +121,6 @@ if grep -q 'HttpNotFound\|HttpMethodNotAllowed' "$work/server.log"; then
 fi
 
 echo 'smoke: OK'
+
+# The same release behind a real web server, with the example files from the guide.
+sh "$here/webserver_test.sh" "$tarball" "$database"

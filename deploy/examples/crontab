@@ -1,0 +1,3 @@
+# Edict's background jobs. See docs/INSTALL.md. On Debian and Ubuntu: /etc/cron.d/edict
+# Each run looks for work for 55 seconds and exits; a lock in the database keeps runs apart.
+* * * * *	edict	nice -n 10 php /srv/edict/current/bin/edict worker >/dev/null
