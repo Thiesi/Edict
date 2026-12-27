@@ -704,9 +704,9 @@ mark {
         align-self: center;
     }
 
+    /* The tagline stays in the page description; here it would cost two lines before the content. */
     .site-description {
-        flex-basis: 100%;
-        font-size: 11px;
+        display: none;
     }
 
     .site-header-bar {
