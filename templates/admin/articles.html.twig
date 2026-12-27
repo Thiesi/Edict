@@ -37,7 +37,7 @@
                             <span class="address">/{{ article.slug }}</span>
                             {% if article.author %}<span class="address">by {{ article.author.label }}</span>{% endif %}
                         </td>
-                        <td role="cell">{% if article.scheduled %}<span class="pill pill-scheduled">scheduled</span> <time class="when" datetime="{{ article.publishedAt|article_iso }}">{{ article.publishedAt|admin_datetime }}</time>{% else %}<span class="pill pill-{{ article.status }}">{{ article.status }}</span>{% endif %}{% if article.hasPendingChanges %}<span class="visually-hidden">, </span> <span class="pill pill-pending">changes pending</span>{% endif %}</td>
+                        <td role="cell">{% if article.scheduled %}<span class="pill pill-scheduled">scheduled</span> <time class="when" datetime="{{ article.publishedAt|article_iso }}">{{ article.publishedAt|admin_datetime }}</time>{% else %}<span class="pill pill-{{ article.status }}">{{ article.status }}</span>{% endif %}{% if article.hasPendingChanges %}<span class="visually-hidden">, </span> {% if trash %}<span class="pill pill-pending">changes pending</span>{% else %}<a class="pill pill-pending" href="/admin/articles/{{ article.id }}/changes">changes pending<span class="visually-hidden">: see what changed in {{ article.workingTitle }}</span></a>{% endif %}{% endif %}</td>
                         <td role="cell"><span class="lang-mark">{{ article.lang|upper }}</span></td>
                         {% if likes %}
                             {% set count = likes[article.id] ?? {real: 0, adjustment: 0, shown: 0} %}

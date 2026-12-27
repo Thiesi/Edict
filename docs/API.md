@@ -150,7 +150,7 @@ Audio, video and files can't be uploaded here. The admin adds them in the editor
 - `author` is null for the admin's own articles.
 - `cover` is the lead image, or null.
 - `translation` is the `id` of the same article in the other language, published or not, or null.
-- `url` is set while readers can see it. `unpublished_changes` says that a newer draft is waiting.
+- `url` is set while readers can see it. `unpublished_changes` says that a draft is waiting that differs from what is published.
 - `preview_url` comes only from creating and from `/preview`. It works for 7 days, always shows the current draft, and ends when the article is published.
 - `markdown` is the text, ready to be changed and sent back, or null. See above.
 - `body` is the text in Edict's own format (`src/Content/Body.php`). It can't be sent back.

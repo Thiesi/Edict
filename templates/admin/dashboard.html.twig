@@ -26,7 +26,7 @@
                             <a href="/admin/articles/{{ article.id }}">{{ article.workingTitle }}</a>
                             <span>
                                 {% if article.kind == 'page' %}<span class="pill">page</span>{% endif %}
-                                {% if article.hasPendingChanges %}<span class="pill pill-pending">changes pending</span>{% else %}<span class="pill">{{ article.status }}</span>{% endif %}
+                                {% if article.hasPendingChanges %}<a class="pill pill-pending" href="/admin/articles/{{ article.id }}/changes">changes pending<span class="visually-hidden">: see what changed in {{ article.workingTitle }}</span></a>{% else %}<span class="pill">{{ article.status }}</span>{% endif %}
                             </span>
                         </li>
                     {% endfor %}

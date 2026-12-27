@@ -88,7 +88,7 @@ Browser ──HTTPS──▶ Apache (macro vhost, TLS via acme.sh)
 - **Autosave** every few seconds to a separate draft, so half-finished edits of a published article stay private until you press Update. A warning appears before closing the page with unsaved changes. Text that can't reach the server is kept in the browser and offered again. Losing text is unacceptable.
 - Previews render a draft exactly as the public will see it.
 - Static pages (About, Imprint/Impressum, Privacy) use the same editor but are not listed as articles.
-- **Published-version history.** Each publish keeps the version it replaces, the last 20 per article, with one-click restore into the draft. There is no diff view. Autosaved drafts are not kept, so without this, pressing Update would replace the live text with no way back.
+- **Published-version history.** Each publish keeps the version it replaces, the last 20 per article, with one-click restore into the draft. “What changed” compares the draft with what readers see, word by word, and can discard it; older versions can't be compared. Autosaved drafts are not kept, so without this, pressing Update would replace the live text with no way back.
 - **Writing conveniences:** word count and reading time in the editor, tag suggestions from existing tags, renaming a tag everywhere, and an "updated on" date on articles changed after publishing.
 - **Export everything** as a JSON download (articles, pages, tags, settings, media rows), so the content is never locked in, and restore it into an empty install (`docs/BACKUP.md`). Media files are already plain files in the backups.
 - Hard delete with confirmation, and a 30-day trash before that.

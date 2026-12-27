@@ -129,6 +129,68 @@ final class Body
     }
 
     /**
+     * The blocks in one spelling, so that two bodies that look the same to readers are
+     * equal. The database hands JSON back with its keys reordered, a program may order
+     * formatting differently from the editor or split a text in two, and the editor may
+     * leave empty paragraphs at the end.
+     *
+     * @return list<array<mixed>>
+     */
+    public static function comparable(string $json): array
+    {
+        $blocks = array_map(self::comparableNode(...), self::decode($json)['content']);
+        while ($blocks !== [] && $blocks[count($blocks) - 1] === ['type' => 'paragraph']) {
+            array_pop($blocks);
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private static function comparableNode(array $node): array
+    {
+        ksort($node);
+        if (is_array($node['attrs'] ?? null)) {
+            ksort($node['attrs']);
+            if (is_array($node['attrs']['items'] ?? null)) {
+                $node['attrs']['items'] = array_map(static function (mixed $item): mixed {
+                    if (is_array($item)) {
+                        ksort($item);
+                    }
+
+                    return $item;
+                }, $node['attrs']['items']);
+            }
+        }
+        if (is_array($node['marks'] ?? null)) {
+            $marks = array_map(static fn(mixed $mark): array => is_array($mark) ? self::comparableNode($mark) : [], $node['marks']);
+            usort($marks, static fn(array $a, array $b): int => json_encode($a, JSON_THROW_ON_ERROR) <=> json_encode($b, JSON_THROW_ON_ERROR));
+            $node['marks'] = $marks;
+        }
+        if (is_array($node['content'] ?? null)) {
+            $content = [];
+            foreach ($node['content'] as $child) {
+                $child = is_array($child) ? self::comparableNode($child) : [];
+                $last = count($content) - 1;
+                $text = $child['text'] ?? null;
+                $before = $last >= 0 ? ($content[$last]['text'] ?? null) : null;
+                if (is_string($text) && is_string($before) && ($child['marks'] ?? []) === ($content[$last]['marks'] ?? [])) {
+                    $content[$last]['text'] = $before . $text;
+                } else {
+                    $content[] = $child;
+                }
+            }
+            $node['content'] = $content;
+        }
+
+        return $node;
+    }
+
+    /**
      * @param (callable(array<string, mixed>): string)|null $media renders image and gallery blocks
      */
     public static function toHtml(string $json, ?callable $media = null): string

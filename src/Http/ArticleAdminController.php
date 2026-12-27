@@ -13,6 +13,7 @@ use Edict\Content\ArticleDate;
 use Edict\Content\ArticleInput;
 use Edict\Content\Articles;
 use Edict\Content\Body;
+use Edict\Content\Changes;
 use Edict\Content\PreviewLinks;
 use Edict\Content\SlugTaken;
 use Edict\Content\StaleDraft;
@@ -110,6 +111,7 @@ final readonly class ArticleAdminController
             'translations' => $this->translations->candidates($article),
             'known_tags' => array_column($this->articles->tags(), 'name'),
             'restored' => ($request->getQueryParams()['restored'] ?? null) === '1',
+            'discarded' => ($request->getQueryParams()['discarded'] ?? null) === '1',
             'asset_version' => $this->config->release(),
             // The schedule field starts at the scheduled time, and offers nothing earlier than now.
             'publish_at' => $article->scheduled && $article->publishedAt !== null ? ArticleDate::fieldValue($article->publishedAt) : '',
@@ -237,17 +239,18 @@ final readonly class ArticleAdminController
         if ($problem !== null) {
             return self::json($response->withStatus(422), ['error' => $problem]);
         }
-        $json = ArticleInput::fromArray($draft)->toJson();
-        if (strlen($json) > ArticleInput::MAX_DRAFT_BYTES) {
+        $input = ArticleInput::fromArray($draft);
+        if (strlen($input->toJson()) > ArticleInput::MAX_DRAFT_BYTES) {
             return self::json($response->withStatus(413), ['error' => 'The text is too long.']);
         }
 
+        $json = $article->draftFor($input);
         $saved = $this->articles->saveDraft($article->id, $version, $writer, $json);
         if ($saved === null) {
             return self::json($response->withStatus(409), ['error' => 'This changed in another tab.']);
         }
 
-        return self::json($response, ['version' => $saved]);
+        return self::json($response, ['version' => $saved, 'pending' => $article->isPublished() && $json !== null]);
     }
 
     /**
@@ -405,6 +408,47 @@ final readonly class ArticleAdminController
             'signed_in' => true,
             'viewer_name' => self::viewerName($request),
         ])->withHeader('X-Robots-Tag', 'noindex');
+    }
+
+    /**
+     * What readers don't see yet, beside what they see.
+     *
+     * @param array<string, string> $args
+     */
+    public function changes(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        return $this->changesPage($request, $response, $this->article($request, $args), null);
+    }
+
+    /**
+     * Drops those changes for good, so it is confirmed, and only the ones that were on the page.
+     *
+     * @param array<string, string> $args
+     */
+    public function discardChanges(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $article = $this->article($request, $args);
+        $body = $request->getParsedBody();
+        if (!is_array($body) || ($body['confirm'] ?? null) !== 'yes') {
+            return $this->changesPage($request, $response->withStatus(422), $article, 'Please tick “Discard for good” to discard the changes.');
+        }
+        if (!$this->articles->discardDraft($article->id, is_numeric($body['version'] ?? null) ? (int) $body['version'] : -1)) {
+            return $this->changesPage($request, $response->withStatus(409), $this->article($request, $args), 'This changed in the meantime, so nothing was discarded. Here is how it is now.');
+        }
+
+        return $response->withStatus(303)->withHeader('Location', '/admin/articles/' . $article->id . '?discarded=1');
+    }
+
+    private function changesPage(ServerRequestInterface $request, ResponseInterface $response, Article $article, ?string $error): ResponseInterface
+    {
+        $pending = $article->hasPendingChanges();
+
+        return $this->html($request, $response, 'admin/changes.html.twig', [
+            'article' => $article,
+            'fields' => $pending ? Changes::fields($article->liveInput(), $article->input()) : [],
+            'blocks' => $pending ? Changes::text($article->bodyJson, $article->input()->body) : [],
+            'error' => $error,
+        ])->withHeader('Cache-Control', 'no-store');
     }
 
     /**

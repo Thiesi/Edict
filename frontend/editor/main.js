@@ -183,6 +183,15 @@ const refreshToken = async () => {
     return true;
 };
 
+// Readers see the published version, so whatever differs from it is worth a look.
+const showPending = (pending) => {
+    [field('changes'), field('pending-note')].forEach((element) => {
+        if (element) {
+            element.hidden = !pending;
+        }
+    });
+};
+
 async function attemptSave() {
     dirty = false;
     let response;
@@ -207,6 +216,7 @@ async function attemptSave() {
             return;
         }
         state.version = saved.version;
+        showPending(saved.pending);
         if (dirty) {
             backup(); // Typed during the save: keep the newer text under the new version.
             schedule(SAVE_DELAY_MS);
@@ -760,6 +770,17 @@ field('preview').addEventListener('click', async (event) => {
     }
     if (tab) {
         tab.location = event.target.href;
+    }
+});
+
+// The page compares what is stored. Same tab: going there and back is one thought.
+field('changes')?.addEventListener('click', async (event) => {
+    event.preventDefault();
+    const { href } = event.currentTarget;
+    if (await flush()) {
+        window.location = href;
+    } else {
+        setStatus('The comparison has to wait until the text is saved.');
     }
 });
 
