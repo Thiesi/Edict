@@ -234,7 +234,7 @@ The site's look is a theme, and you change it with one click in the admin area. 
 | **Terminal** | Monospace and retro: dark by default, phosphor colours, for the nerdy articles |
 | **Zine** | Loud: big type, high contrast, asymmetrical layout, unapologetic colour |
 
-Added later: **Blueprint** (a drawing sheet), **Gallery** (pictures first) and **Station** (NETWORK XXIII's own look, with the network's mark linked to NETWORKXXIII.de, decided 2026-12-27). A theme can bring its own site icon and, where it belongs to a place, its own mark (`Themes::MARKS`); the admin's own logo and icon still come first.
+Added later: **Blueprint** (a drawing sheet), **Gallery** (pictures first) and **Station** (NETWORK XXIII's own look, with the network's mark linked to NETWORKXXIII.de, decided 2026-12-27). A theme can bring its own site icon and, where it belongs to a place, its own mark (`Themes::MARKS`), with a word for this site beside it in the header only: Station says "Edict" there, while the feed, the page titles and the footer keep the site's title; the admin's own logo and icon still come first.
 
 **Accessibility is a requirement for every theme:** WCAG AA contrast in light and dark, visible focus, and readable at 200% zoom. Browser tests check all six.
 

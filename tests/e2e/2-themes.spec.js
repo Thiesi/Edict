@@ -80,8 +80,9 @@ test('the station theme puts the network mark where every station service has it
         expect(Math.round(box.height)).toBe(height);
         expect(Math.round(box.y)).toBe(10);
         expect(box.x).toBeCloseTo(width > 620 ? (page_width - 1180) / 2 + 16 : 16, 0);
-        // The site's own name stays, as the way home.
+        // Beside it the theme's own word for this site, as the way home.
         await expect(page.locator('.site-title a')).toHaveAttribute('href', '/');
+        await expect(page.locator('.site-title a')).toHaveText('Edict');
     }
 
     await page.goto('/?theme=quiet');

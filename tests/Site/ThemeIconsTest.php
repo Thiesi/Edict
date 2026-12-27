@@ -63,7 +63,7 @@ final class ThemeIconsTest extends TestCase
         touch($this->public . '/assets/themes/station/mark.svg');
 
         self::assertSame(
-            ['src' => '/assets/themes/station/mark.svg', 'href' => 'https://networkxxiii.de/', 'alt' => 'NETWORK XXIII station', 'width' => 150, 'height' => 48],
+            ['src' => '/assets/themes/station/mark.svg', 'href' => 'https://networkxxiii.de/', 'alt' => 'NETWORK XXIII station', 'width' => 150, 'height' => 48, 'home' => 'Edict'],
             Themes::mark('station', $this->public),
         );
         self::assertNull(Themes::mark('quiet', $this->public), 'a theme without one');

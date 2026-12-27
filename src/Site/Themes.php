@@ -94,16 +94,17 @@ final class Themes
     /**
      * A mark a theme brings in public/assets/themes/<id>/mark.svg, linked to where it
      * belongs: the station's theme carries the network's, as every station service does.
-     * The admin's own logo comes first.
+     * Beside it, `home` names this site in the header, where its title would only repeat
+     * the mark. The admin's own logo comes first, and then the title stays.
      *
-     * @var array<string, array{href: string, alt: string, width: int, height: int}>
+     * @var array<string, array{href: string, alt: string, width: int, height: int, home: string}>
      */
     public const MARKS = [
-        'station' => ['href' => 'https://networkxxiii.de/', 'alt' => 'NETWORK XXIII station', 'width' => 150, 'height' => 48],
+        'station' => ['href' => 'https://networkxxiii.de/', 'alt' => 'NETWORK XXIII station', 'width' => 150, 'height' => 48, 'home' => 'Edict'],
     ];
 
     /**
-     * @return array{src: string, href: string, alt: string, width: int, height: int}|null
+     * @return array{src: string, href: string, alt: string, width: int, height: int, home: string}|null
      */
     public static function mark(string $id, string $publicDir): ?array
     {
