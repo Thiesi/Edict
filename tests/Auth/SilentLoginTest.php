@@ -12,8 +12,8 @@ use Psr\Http\Message\ResponseInterface;
 
 /**
  * The silent sign-in check with the NETWORK XXIII central login: a reader, or the
- * admin, already signed in there is signed in here without a prompt, once per
- * browser session.
+ * admin, already signed in there is signed in here without a prompt. It is tried at
+ * most every ten minutes, and not after signing out here.
  */
 final class SilentLoginTest extends DbTestCase
 {
@@ -76,7 +76,7 @@ final class SilentLoginTest extends DbTestCase
         ];
         $query = http_build_query($answer + ['state' => $flow['params']['state']]);
 
-        return $this->get("/auth/networkxxiii/callback?$query", [self::FLOW => $flow['cookie']] + self::HINT + [self::TRIED => '1']);
+        return $this->get("/auth/networkxxiii/callback?$query", [self::FLOW => $flow['cookie']] + self::HINT + [self::TRIED => 'tried']);
     }
 
     private function allowTheCentralLoginForTheAdmin(): void
@@ -136,8 +136,7 @@ final class SilentLoginTest extends DbTestCase
 
         self::assertSame(303, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-        self::assertSame('1', self::cookieFrom($response, self::TRIED));
-        self::assertStringNotContainsString('Max-Age', implode("\n", array_filter($response->getHeader('Set-Cookie'), static fn(string $h): bool => str_starts_with($h, self::TRIED))), 'a session cookie');
+        self::assertContains('edict_sso_tried=tried; Path=/; Max-Age=600; HttpOnly; SameSite=Lax', $response->getHeader('Set-Cookie'));
 
         $params = $this->check()['params'];
         self::assertSame('none', $params['prompt']);
@@ -156,9 +155,19 @@ final class SilentLoginTest extends DbTestCase
         }
     }
 
-    public function testItRunsOnlyOncePerBrowserSession(): void
+    public function testItWaitsAfterACheckAndAfterSigningOut(): void
     {
-        self::assertSame(200, $this->get('/archive', self::HINT + [self::TRIED => '1'])->getStatusCode());
+        foreach (['tried', 'out'] as $marker) {
+            self::assertSame(200, $this->get('/archive', self::HINT + [self::TRIED => $marker])->getStatusCode(), $marker);
+        }
+    }
+
+    public function testTheOldMarkerWithoutAnEndNoLongerCounts(): void
+    {
+        $response = $this->get('/archive', self::HINT + [self::TRIED => '1']);
+
+        self::assertSame(303, $response->getStatusCode());
+        self::assertSame('tried', self::cookieFrom($response, self::TRIED));
     }
 
     public function testItLeavesASignInUnderWayAlone(): void
@@ -311,12 +320,12 @@ final class SilentLoginTest extends DbTestCase
 
         self::assertSame('/admin/login', $response->getHeaderLine('Location'));
         $token = $this->assertAdminSession($response);
-        self::assertSame('/admin', $this->get('/admin/login', [self::SESSION => $token] + self::HINT + [self::TRIED => '1'])->getHeaderLine('Location'));
+        self::assertSame('/admin', $this->get('/admin/login', [self::SESSION => $token] + self::HINT + [self::TRIED => 'tried'])->getHeaderLine('Location'));
     }
 
     public function testNoCheckOnTheAdminSignInPageOnceTried(): void
     {
-        self::assertSame(200, $this->get('/admin/login', self::HINT + [self::TRIED => '1'])->getStatusCode());
+        self::assertSame(200, $this->get('/admin/login', self::HINT + [self::TRIED => 'tried'])->getStatusCode());
     }
 
     public function testAnAdminWhoseCentralLoginIsNotAllowedStaysSignedOut(): void
@@ -348,7 +357,7 @@ final class SilentLoginTest extends DbTestCase
         self::assertSame('/', $response->getHeaderLine('Location'));
     }
 
-    public function testSigningOutHereStopsTheCheckForTheRestOfTheSession(): void
+    public function testSigningOutHereStopsTheCheckUntilTheyAskToSignInAgain(): void
     {
         $this->existingReader();
         $signedIn = $this->answer($this->check());
@@ -359,7 +368,27 @@ final class SilentLoginTest extends DbTestCase
         $response = $this->post('/account/logout', ['_csrf' => $session->csrfToken], $cookies);
 
         self::assertSame(303, $response->getStatusCode());
-        self::assertSame('1', self::cookieFrom($response, self::TRIED));
+        self::assertContains('edict_sso_tried=out; Path=/; HttpOnly; SameSite=Lax', $response->getHeader('Set-Cookie'), 'no Max-Age: not over after ten minutes');
+
+        $started = $this->get('/auth/networkxxiii', [self::TRIED => 'out']);
+        parse_str((string) parse_url($started->getHeaderLine('Location'), PHP_URL_QUERY), $params);
+        /** @var array<string, string> $params */
+        $again = $this->answer(['cookie' => (string) self::cookieFrom($started, self::FLOW), 'params' => $params]);
+        self::assertNotNull(self::cookieFrom($again, self::SESSION));
+        self::assertSame('', self::cookieFrom($again, self::TRIED), 'signing in themselves ends it');
+    }
+
+    public function testTheAdminSigningOutStopsItToo(): void
+    {
+        $this->allowTheCentralLoginForTheAdmin();
+        $token = $this->assertAdminSession($this->answer($this->check()));
+        $session = $this->service(SessionStore::class)->load($token);
+        self::assertNotNull($session);
+
+        $response = $this->post('/admin/logout', ['_csrf' => $session->csrfToken], [self::SESSION => $token]);
+
+        self::assertSame('/admin/login', $response->getHeaderLine('Location'));
+        self::assertSame('out', self::cookieFrom($response, self::TRIED));
     }
 
     public function testANormalSignInWithTheCentralLoginIsUnchanged(): void
