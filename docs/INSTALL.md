@@ -19,7 +19,7 @@ How Edict's own site is deployed is described in [DEPLOY.md](DEPLOY.md). You don
 ## 1. Packages
 
 ```sh
-apt install apache2 certbot postgresql php-fpm php-cli php-pgsql php-mbstring libvips-tools ffmpeg
+apt install apache2 certbot postgresql php-fpm php-cli php-pgsql php-mbstring php-zip libvips-tools ffmpeg
 a2enmod ssl headers proxy_fcgi
 php -v    # must say 8.3 or 8.4
 ```
@@ -147,6 +147,8 @@ https://blog.example.org/auth/twitch/callback
 ```
 
 Put the app's ID and secret into `/srv/edict/env`. The buttons appear once both values are there; without any, Edict is a site people can only read. (The third provider in the settings, NETWORK XXIII, is the author's own network and not open to other sites.)
+
+**A theme of your own.** [THEMES.md](THEMES.md) describes how to make one and upload it. This is what the `php-zip` package is for.
 
 **Mail.** Edict can mail you about new comments and about changes to your admin account. It uses the server's `sendmail`. Set `MAIL_FROM` to a real mailbox and your own address under *Your account*.
 

@@ -14,7 +14,7 @@ One sovereign publishes; everyone else reads, votes and comments, at the soverei
 - Pictures, galleries, sound, video, PDFs and downloads. Edict makes the right sizes and formats and removes hidden data such as the place a photo was taken
 - Code blocks with syntax highlighting, quotes, tags, search and linked translations (German and English)
 - Reader comments and votes, with sign-in through Google or Twitch and full control for the author: one click removes a comment
-- Themes to switch between, with your own accent colour, logo and icon
+- Themes to switch between, with your own accent colour, logo and icon, or a theme you made yourself
 - An admin account with password and authenticator app, or a passkey
 - An Atom feed, and an HTTP API for writing articles from outside
 - Nothing loaded from other servers: no trackers, no outside fonts or scripts
@@ -32,6 +32,7 @@ Edict is a personal project that you are welcome to use. It comes without suppor
 | | |
 |---|---|
 | [INSTALL.md](docs/INSTALL.md) | Installing, updating and backing up your own Edict |
+| [THEMES.md](docs/THEMES.md) | Making a theme of your own |
 | [API.md](docs/API.md) | Writing articles from outside |
 | [BACKUP.md](docs/BACKUP.md) | Exporting and restoring |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Working on Edict |
