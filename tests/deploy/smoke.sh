@@ -37,6 +37,14 @@ EOF
 
 [ ! -e "$work/vendor/phpunit" ] || fail "dev dependencies are in the release"
 
+# Others may pass this file on, so it carries its licences.
+grep -q 'BSD 2-Clause' "$work/LICENSE" || fail "Edict's licence"
+for name in '@tiptap/core' 'prosemirror-model' 'highlight.js' '@fontsource/pt-serif'; do
+    grep -q "^$name [0-9]" "$work/THIRD-PARTY.txt" || fail "the licence of $name"
+done
+grep -q 'SIL OPEN FONT LICENSE' "$work/THIRD-PARTY.txt" || fail "the font licence"
+[ -f "$work/deploy/examples/apache.conf" ] || fail "the example files"
+
 # Warmed from another directory and then read-only, as on the host, where the
 # pool has no write access to the release.
 (cd / && php "$work/bin/edict" cache:warmup)
