@@ -142,7 +142,7 @@ The same as staging, with these differences:
 
 | Item | Staging | Production |
 |---|---|---|
-| Site | `Staging.Edict.NetWorkXXIII.de` | `Edict.NetWorkXXIII.de` (DNS and certificate are live) |
+| Site | `Staging.Edict.NetWorkXXIII.de` | `Edict.NETWORKXXIII.de` (DNS and certificate are live) |
 | Vhost | as above | `Use VHost Edict.NetWorkXXIII.de 80` / `Use TLSVHost Edict.NetWorkXXIII.de 443`, same `/media/` rules for PDFs and downloads, **no** `X-Robots-Tag` |
 | Base | `/usr/local/share/edict-staging` | `/usr/local/share/edict` |
 | Pool user | `edictstg` | `edict` |
@@ -150,7 +150,7 @@ The same as staging, with these differences:
 | Settings | `edict-deploy.staging.conf` | `/usr/local/etc/edict-deploy.production.conf` with `BASE=/usr/local/share/edict` and `HEALTH_URL=https://edict.networkxxiii.de/healthz` |
 | Database | role and database `edictstg` | role and database `edict` |
 | Data | `/home/edictstg/data` | `/home/edict/data` |
-| `.env` | `APP_ENV=staging` | `APP_ENV=production`, `APP_URL=https://Edict.NetWorkXXIII.de`, its own `APP_SECRET`, database password and deploy key |
+| `.env` | `APP_ENV=staging` | `APP_ENV=production`, `APP_URL=https://Edict.NETWORKXXIII.de`, its own `APP_SECRET`, database password and deploy key |
 | Worker | cron, every minute | the same, as the pool user `edict` |
 | Logs | two vhost logs | two more, with newsyslog entries |
 | Backups | covered | covered: `/usr/local/share` (`.env`), `/home` (data) and `/var/db` (PostgreSQL) |
