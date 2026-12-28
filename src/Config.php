@@ -31,7 +31,17 @@ final readonly class Config
         public ?string $alertEmail = null,
         public ?string $mailFrom = null,
         public string $sendmailBin = '/usr/sbin/sendmail',
+        private ?string $feedIdBase = null,
     ) {}
+
+    /**
+     * What the ids in the feeds start with. Feed readers compare them letter by letter, so
+     * a site that changes its address, or only its spelling, keeps the old one here.
+     */
+    public function feedIdBase(): string
+    {
+        return $this->feedIdBase ?? $this->appUrl;
+    }
 
     /**
      * @param array<string, mixed> $env
@@ -72,6 +82,7 @@ final readonly class Config
             alertEmail: self::email($env, 'ALERT_EMAIL'),
             mailFrom: self::email($env, 'MAIL_FROM'),
             sendmailBin: self::str($env, 'SENDMAIL_BIN') ?? '/usr/sbin/sendmail',
+            feedIdBase: self::address($env, 'FEED_ID_BASE'),
         );
     }
 
@@ -91,6 +102,24 @@ final readonly class Config
         }
 
         return $value;
+    }
+
+    /**
+     * A web address without the slash at its end, or nothing.
+     *
+     * @param array<string, mixed> $env
+     */
+    private static function address(array $env, string $name): ?string
+    {
+        $value = self::str($env, $name);
+        if ($value === null) {
+            return null;
+        }
+        if (preg_match('~^https?://[^\s/?#]+(?:/[^\s?#]*)?$~iD', $value) !== 1) {
+            throw new \InvalidArgumentException("$name must be an address such as https://blog.example.org");
+        }
+
+        return rtrim($value, '/');
     }
 
     /**

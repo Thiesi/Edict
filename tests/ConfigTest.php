@@ -62,4 +62,21 @@ final class ConfigTest extends TestCase
         self::assertFalse($config->secureCookies());
         self::assertSame('http://localhost:8080', $config->appUrl);
     }
+
+    public function testFeedIdsFollowTheAddressUnlessAnEarlierOneIsKept(): void
+    {
+        $base = static fn(string $kept): string => Config::fromEnvironment('/x', ['APP_ENV' => 'test', 'APP_URL' => 'https://Blog.EXAMPLE.org/', 'FEED_ID_BASE' => $kept])->feedIdBase();
+
+        self::assertSame('https://Blog.EXAMPLE.org', $base(''), 'empty is as good as not set');
+        self::assertSame('https://Blog.Example.org', $base('https://Blog.Example.org/'), 'its spelling stays');
+
+        foreach (['blog.example.org', 'https://', 'https://blog.example.org/?a', "https://blog.example.org\n"] as $wrong) {
+            try {
+                $base($wrong);
+                self::fail("accepted '$wrong'");
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringContainsString('FEED_ID_BASE', $e->getMessage());
+            }
+        }
+    }
 }

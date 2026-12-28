@@ -174,6 +174,19 @@ systemctl restart php8.4-fpm
 
 If something is wrong, point `current` back to the previous folder and restart php-fpm again. This brings back the old code but not the old database: every release's tables also work with the release before it, not with older ones. So update step by step if you are far behind, and keep the previous release until you are sure.
 
+## Changing the address
+
+Set `APP_URL` to the new address and `FEED_ID_BASE` to the old one, spelled exactly as it was:
+
+```sh
+APP_URL=https://blog.example.org
+FEED_ID_BASE=https://old.example.org
+```
+
+Feed readers recognise articles by an id that contains the address. `FEED_ID_BASE` keeps those ids, so readers don't show every article as new. Leave it at the first address if you move again.
+
+With a new host name, also register the new redirect addresses for reader sign-in, and add your passkeys again: they belong to the old name.
+
 ## Backups
 
 Three things make up your site:

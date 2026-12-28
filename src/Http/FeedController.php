@@ -107,6 +107,8 @@ final readonly class FeedController
     private function atom(ResponseInterface $response, string $title, string $self, string $alternate, array $articles): ResponseInterface
     {
         $base = $this->config->appUrl;
+        // Only for the ids: they stay as they are when the site's address changes.
+        $ids = $this->config->feedIdBase();
         $updated = 0;
         foreach ($articles as $article) {
             $updated = max($updated, $article->revisedAt ?? $article->publishedAt ?? 0);
@@ -116,7 +118,7 @@ final readonly class FeedController
             . '<feed xmlns="http://www.w3.org/2005/Atom" xml:base="' . self::e($base . '/') . '">' . "\n"
             . '<title>' . self::e($title) . "</title>\n"
             . ($this->settings->site()->description === '' ? '' : '<subtitle>' . self::e($this->settings->site()->description) . "</subtitle>\n")
-            . '<id>' . self::e($base . $self) . "</id>\n"
+            . '<id>' . self::e($ids . $self) . "</id>\n"
             . '<link rel="self" type="application/atom+xml" href="' . self::e($base . $self) . '"/>' . "\n"
             . '<link rel="alternate" type="text/html" href="' . self::e($base . $alternate) . '"/>' . "\n"
             . '<updated>' . gmdate(DATE_ATOM, $updated) . "</updated>\n"
@@ -131,7 +133,7 @@ final readonly class FeedController
                 . $this->renderer->html($article->bodyJson);
             $xml .= '<entry xml:lang="' . self::e($article->lang) . '">' . "\n"
                 // Stable even if the address changes: the article's number, not its slug.
-                . '<id>' . self::e($base . '/#article-' . $article->id) . "</id>\n"
+                . '<id>' . self::e($ids . '/#article-' . $article->id) . "</id>\n"
                 . '<title>' . self::e($article->title) . "</title>\n"
                 . '<link rel="alternate" type="text/html" href="' . self::e($url) . '"/>' . "\n"
                 . '<published>' . gmdate(DATE_ATOM, $published) . "</published>\n"
